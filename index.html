@@ -103,4 +103,67 @@ window.addEventListener("appinstalled",()=>{
 if(window.matchMedia("(display-mode: standalone)").matches){
  installBar.style.display="none";
 }
-</script></body></html>
+</script>
+<style>
+:root[data-theme="dark"]{--ink:#e6f1eb;--muted:#a4b4ac;--bg:#101b19;--card:#192724;--line:#30423b;--brand:#65c5a2}
+:root[data-theme="dark"] .nav{background:var(--bg)}:root[data-theme="dark"] .nav button,:root[data-theme="dark"] .field input,:root[data-theme="dark"] .field textarea,:root[data-theme="dark"] .field select{background:var(--card);color:var(--ink);border-color:var(--line)}
+.daynav{display:flex;gap:7px;overflow:auto;padding:8px 0}.daynav button{white-space:nowrap;border:1px solid var(--line);border-radius:99px;padding:8px 12px;background:var(--card);color:var(--ink)}.daynav button.active{background:var(--brand);color:white}.daypane{display:none}.daypane.active{display:block}.schedule{display:grid;grid-template-columns:100px 1fr;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.schedule b{color:var(--brand)}.history{line-height:1.8}.songrow{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.auto-note{font-size:12px;color:var(--muted)}#themeToggle{border:1px solid #ffffff66;background:#ffffff18;color:white;border-radius:99px;padding:7px 10px}
+</style>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const nav=$("nav");
+const theme=document.createElement("button");theme.id="themeToggle";theme.textContent="🌙 Dark";document.querySelector(".brand").appendChild(theme);
+function setTheme(t){document.documentElement.dataset.theme=t;localStorage.setItem("yatratrack-theme",t);theme.textContent=t==="dark"?"☀️ Light":"🌙 Dark";document.querySelector('meta[name="theme-color"]').content=t==="dark"?"#101b19":"#123b35"}
+setTheme(localStorage.getItem("yatratrack-theme")||"light");theme.onclick=()=>setTheme(document.documentElement.dataset.theme==="dark"?"light":"dark");
+const addTab=(id,label)=>{const b=document.createElement("button");b.dataset.tab=id;b.textContent=label;nav.appendChild(b);b.onclick=()=>show(id)};
+function show(id){document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===id));document.querySelectorAll(".section").forEach(s=>s.classList.toggle("active",s.id===id));window.scrollTo({top:0,behavior:"smooth"})}
+function addSection(id,html){const s=document.createElement("section");s.id=id;s.className="section";s.innerHTML=html;document.querySelector("main").appendChild(s)}
+addTab("templeMarathi","मंदिर इतिहास");addTab("songsStories","गाणी व गोष्टी");
+addSection("templeMarathi",'<div class="card"><h2>मंदिरांचा इतिहास – मराठीत</h2><p class="muted">पुराणकथा आणि ऐतिहासिक नोंदी यांतील फरक लक्षात घेऊन दिलेली संक्षिप्त माहिती.</p><div id="histories"></div></div>');
+addSection("songsStories",'<div class="card"><h2>🎵 भक्तिगीते</h2><p class="muted">गाणे ऐकण्यासाठी YouTube शोध उघडा; येथे ऑडिओ कॉपी केलेला नाही.</p><div id="songlist"></div></div><div class="card"><h2>📖 मुलांसाठी कथा</h2><div id="storylist"></div></div>');
+const history=[
+["महाकालेश्वर – उज्जैन","उज्जैनची अवंतिका नगरी प्राचीन काळापासून धार्मिक केंद्र म्हणून ओळखली जाते. महाकालेश्वर हे बारा ज्योतिर्लिंगांपैकी एक असून दक्षिणमुखी शिवलिंगासाठी प्रसिद्ध आहे. मंदिराच्या इतिहासात प्राचीन उल्लेख, मध्ययुगीन विध्वंस आणि अठराव्या शतकातील मराठा काळातील पुनर्बांधणी यांचा समावेश होतो. भस्म आरती जीवनाच्या नश्वरतेची आणि शिवभक्तीची आठवण करून देते.","https://www.shrimahakaleshwar.mp.gov.in/history","अधिकृत मंदिर इतिहास"],
+["ओंकारेश्वर","नर्मदा नदीतील मंधाता/शिवपुरी बेटाचा आकार ‘ॐ’ अक्षरासारखा असल्याची श्रद्धा आहे. पुराणकथेनुसार विंध्य पर्वताच्या तपश्चर्येनंतर शिव ओंकार स्वरूपात प्रकट झाले. येथे नर्मदा नदी, बेटावरील मंदिरे आणि ज्योतिर्लिंग परंपरा यांना विशेष महत्त्व आहे.","https://www.shriomkareshwar.org/MainTemple.aspx","अधिकृत मंदिर माहिती"],
+["ममलेश्वर / अमलेश्वर","ममलेश्वर मंदिर नर्मदेच्या दक्षिण तीरावर ओंकारेश्वर क्षेत्रात आहे. ओंकारेश्वर आणि ममलेश्वर ही दोन्ही शिवस्थाने एकत्र दर्शनासाठी महत्त्वाची मानली जातात. ज्योतिर्लिंगाचे दोन भाग झाल्याची कथा ही धार्मिक आख्यायिका आहे.","https://www.shrimamleshwar.org/Aarti.aspx","ममलेश्वर अधिकृत संकेतस्थळ"],
+["घृष्णेश्वर – वेरूळ","घृष्णेश्वर हे बारा ज्योतिर्लिंगांपैकी बारावे मानले जाते. वेरूळजवळील हे मंदिर लालसर दगडातील कोरीव शिल्पांसाठी प्रसिद्ध आहे. महाराष्ट्र पर्यटन विभागाच्या माहितीनुसार मंदिराचा संबंध शिवपुराण व स्कंदपुराणातील परंपरांशी जोडला जातो. मालोजी भोसले आणि अहिल्याबाई होळकर यांच्या काळात मंदिराच्या पुनर्बांधणी/संवर्धनाला हातभार लागला.","https://maharashtratourism.gov.in/temple/ghrishneshwar/","महाराष्ट्र पर्यटन विभाग"],
+["संत गजानन महाराज – शेगाव","भक्तपरंपरेनुसार गजानन महाराज २३ फेब्रुवारी १८७८ रोजी शेगाव येथे प्रकट झाले. त्यांच्या जन्मस्थानाबद्दल निश्चित ऐतिहासिक माहिती नाही. १९०८ मध्ये संस्थानाची स्थापना झाली आणि ८ सप्टेंबर १९१० रोजी त्यांनी समाधी घेतली, अशी संस्थान/जिल्हा प्रशासनाच्या नोंदीत माहिती आहे. ‘गण गण गणात बोते’ हा त्यांचा प्रसिद्ध नामजप आहे.","https://zpbuldhana.maharashtra.gov.in/en/places-centres/shri-sant-gajanan-maharaj-temple-shegaon/","बुलढाणा जिल्हा प्रशासन"]
+];
+$("histories").innerHTML=history.map(h=>'<article class="card"><h3>'+h[0]+'</h3><p class="history">'+h[1]+'</p><a href="'+h[2]+'" target="_blank" rel="noreferrer">'+h[3]+' ↗</a></article>').join("");
+const schedules=[
+["महाकालेश्वर – 27 डिसेंबर",["भस्म आरती","04:00–06:00"],["दध्योदक","07:30–08:15 (हिवाळी वेळापत्रक)"],["भोग आरती","10:30–11:15"],["संध्या आरती","18:30–19:15"],["शयन आरती","22:30–23:00"]],
+["ओंकारेश्वर – 28 डिसेंबर",["मंगळ आरती","04:30–05:00"],["मध्यान्ह भोग","12:20–13:15"],["शयन आरती","21:30–22:00"]],
+["ममलेश्वर – 28 डिसेंबर",["मंगळ आरती","04:30–05:00"],["मध्यान्ह आरती","11:20–12:00"],["शयन आरती","21:00–21:30"]],
+["घृष्णेश्वर – 31 डिसेंबर",["आरती / दर्शन","वेळ मंदिर प्रशासनाकडून प्रत्यक्ष खात्री करा"]],
+["गजानन महाराज – 1 जानेवारी",["दैनंदिन आरती","पहाट, दुपार, सूर्यास्त व रात्री; स्थानिक वेळ तपासा"]]
+];
+const schedHTML=schedules.map(s=>'<h3>'+s[0]+'</h3>'+s.slice(1).map(x=>'<div class="schedule"><b>'+x[0]+'</b><span>'+x[1]+'</span></div>').join("")).join("");
+$("histories").insertAdjacentHTML("beforeend",'<article class="card"><h3>आरती वेळापत्रक – नियोजनासाठी</h3>'+schedHTML+'<p class="auto-note">वेळा बदलू शकतात. निघण्यापूर्वी मंदिराच्या अधिकृत संकेतस्थळावर किंवा कार्यालयात पुन्हा खात्री करा.</p></article>');
+const songs=["ॐ नमः शिवाय","शिव तांडव स्तोत्र","महामृत्युंजय मंत्र","लिंगाष्टकम्","रुद्राष्टकम्","जय देव जय देव जय श्री शंकरा","सुखकर्ता दुःखहर्ता","गण गण गणात बोते","गजानन महाराज आरती","नर्मदे हर"];
+$("songlist").innerHTML=songs.map(s=>'<div class="songrow"><b>🎶 '+s+'</b><a target="_blank" rel="noreferrer" href="https://www.youtube.com/results?search_query='+encodeURIComponent(s)+'">ऐका ↗</a></div>').join("");
+const stories=[["मार्कंडेय ऋषी","मार्कंडेय हा शिवभक्त बालऋषी होता. त्याच्या भक्तीची कथा धैर्य, श्रद्धा आणि संकटात शांत राहण्याचा संदेश देते."],["समुद्रमंथन आणि नीलकंठ","समुद्रमंथनातून हलाहल विष बाहेर आले, तेव्हा जगाच्या रक्षणासाठी शिवाने ते प्राशन केले, अशी पुराणकथा सांगते. या कथेतून त्याग आणि परोपकार शिकता येतो."],["विंध्य पर्वताची तपश्चर्या","पुराणपरंपरेनुसार विंध्य पर्वताने शिवाची उपासना केली आणि शिव ओंकार स्वरूपात प्रकट झाले. या कथेतून सातत्य व नम्रतेचे महत्त्व समजते."],["गजानन महाराजांचा सेवाभाव","शेगावच्या भक्तपरंपरेत महाराजांच्या साधेपणा, अन्न वाया न घालवणे, समता आणि सेवाभाव यांवर भर दिला जातो. मुलांना सेवा आणि स्वच्छतेचे महत्त्व समजावण्यासाठी ही कथा सांगता येईल."]];
+$("storylist").innerHTML=stories.map(s=>'<details style="padding:10px 0;border-bottom:1px solid var(--line)"><summary><b>'+s[0]+'</b></summary><p>'+s[1]+'</p></details>').join("");
+// Replace itinerary with day-specific tabs and tickable tasks.
+const dayData=[
+["26 Dec · Day 1","Thane → Ujjain","Thane 5:00 AM departure; highway breaks; Ujjain hotel check-in.",["Start at 5:00 AM","Plan food/restroom breaks","Check in and rest"],[]],
+["27 Dec · Day 2","Ujjain – Mahakal","Mahakal darshan, Mahakal Lok, Kal Bhairav and Harsiddhi.",["Bhasma Aarti booking / entry confirmation","Mahakal darshan","Mahakal Lok","Kal Bhairav and Harsiddhi"],[["04:00–06:00","Bhasma Aarti"],["07:30–08:15","Dadyodak Aarti"],["10:30–11:15","Bhog Aarti"],["18:30–19:15","Sandhya Aarti"],["22:30–23:00","Shayan Aarti"]]],
+["28 Dec · Day 3","Ujjain → Omkareshwar","Omkareshwar and Mamleshwar darshan; Narmada ghat.",["Drive to Omkareshwar","Omkareshwar Jyotirlinga","Mamleshwar darshan","Narmada ghat Aarti – confirm locally"],[["04:30–05:00","Omkareshwar Mangal Aarti"],["12:20–13:15","Madhyanha Bhog"],["21:30–22:00","Shayan Aarti"],["As announced","Narmada Ghat Aarti – verify locally"]]],
+["29 Dec · Day 4","Omkareshwar → Indore","Rajwada, Khajrana Ganesh and Annapurna if time permits.",["Drive to Indore","Rajwada","Khajrana Ganesh","Annapurna Temple"],[]],
+["30 Dec · Day 5","Indore → Chhatrapati Sambhajinagar","Highway travel day; hotel check-in and rest.",["Depart after breakfast","Take planned rest breaks","Check in and prepare for next day"],[]],
+["31 Dec · Day 6","Grishneshwar · Ellora · Daulatabad","Grishneshwar Jyotirlinga, Ellora Cave 16 and Daulatabad Fort.",["Grishneshwar darshan","Ellora Kailasa Temple – Cave 16","Daulatabad Fort if time/energy permits"],[["Early morning","Grishneshwar darshan; confirm Aarti time at temple"]]],
+["1 Jan · Day 7","Sambhajinagar → Shegaon","Gajanan Maharaj Samadhi Mandir; Pragat Sthal if time permits.",["Drive to Shegaon","Gajanan Maharaj darshan","Pragat Sthal / Anand Sagar – check opening"],[["Temple schedule","Check current Aarti times with Sansthan"]]],
+["2 Jan · Day 8","Shegaon → Thane","Return journey with safe rest breaks.",["Vehicle and luggage check","Depart for Thane","Take regular breaks and return safely"],[]]
+];
+const it=$("itinerary");it.innerHTML='<div class="card"><h2>Day-wise itinerary</h2><p class="muted">Select a day to see visits, tasks and Aarti timings. Tick tasks to auto-save progress.</p><div class="daynav" id="dayTabs"></div><div id="dayContent"></div></div>';
+function drawDay(i){$("dayTabs").innerHTML=dayData.map((d,j)=>'<button data-d="'+j+'" class="'+(j===i?"active":"")+'">Day '+(j+1)+'</button>').join("");$("dayContent").innerHTML='<div class="muted">'+dayData[i][0]+'</div><h2>'+dayData[i][1]+'</h2><p>'+dayData[i][2]+'</p><h3>To-do list</h3>'+dayData[i][3].map((t,j)=>'<label class="task"><input type="checkbox" data-task="'+i+'-'+j+'"><span>'+t+'</span></label>').join("")+'<h3 style="margin-top:14px">Aarti & timings</h3>'+(dayData[i][4].length?dayData[i][4].map(x=>'<div class="schedule"><b>'+x[0]+'</b><span>'+x[1]+'</span></div>').join(""):'<p class="muted">No fixed Aarti timing entered for this day.</p>')+'<p class="notice">Timings are planning references, not a guarantee. Reconfirm with temple authorities before travel.</p>';document.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>drawDay(Number(b.dataset.d)));document.querySelectorAll("[data-task]").forEach(c=>{const k=c.dataset.task;c.checked=localStorage.getItem("yt-day-"+k)==="1";c.onchange=()=>{localStorage.setItem("yt-day-"+k,c.checked?"1":"0");toast("Day task auto-saved")}})}
+drawDay(0);
+// Expense submit should refresh dashboard and return user to it.
+const form=$("expenseForm");if(form){form.addEventListener("submit",()=>{setTimeout(()=>{const ex=JSON.parse(localStorage.getItem("yatratrack-v1")||"{}").expenses||[];const box=$("dashboardExpenses");if(box)box.innerHTML=ex.slice(-4).reverse().map(x=>'<div class="row item"><span>'+x.cat+' <small>'+x.date+'</small></span><b>₹'+Number(x.amount).toLocaleString("en-IN")+'</b></div>').join("");show("overview")},100)})}
+// Persist emergency fields as the user types.
+["roadside","familyPhone","medical"].forEach(id=>{const x=$(id);if(x)x.addEventListener("input",()=>localStorage.setItem("yt-"+id,x.value))});
+// Save any typed emergency values back into the visible inputs.
+["roadside","familyPhone","medical"].forEach(id=>{const x=$(id);if(x&&localStorage.getItem("yt-"+id)!==null)x.value=localStorage.getItem("yt-"+id)});
+function toast(s){let t=document.getElementById("yt-toast");if(!t){t=document.createElement("div");t.id="yt-toast";t.style.cssText="position:fixed;bottom:60px;left:50%;transform:translateX(-50%);background:#164637;color:white;padding:8px 14px;border-radius:99px;z-index:50;font-size:12px";document.body.appendChild(t)}t.textContent=s;t.style.display="block";clearTimeout(window.ytToastTimer);window.ytToastTimer=setTimeout(()=>t.style.display="none",1200)}
+})();
+</script>
+</body></html>
