@@ -76,5 +76,31 @@ el("gps").onclick=()=>{if(!navigator.geolocation){el("gpsResult").textContent="G
 el("saveEmergency").onclick=()=>{data.emergency={roadside:el("roadside").value,familyPhone:el("familyPhone").value,medical:el("medical").value};persist();alert("Emergency details saved on this device.")};
 ["roadside","familyPhone","medical"].forEach(k=>el(k).value=data.emergency[k]||"");
 if("serviceWorker" in navigator && location.protocol.startsWith("http"))navigator.serviceWorker.register("./sw.js").catch(()=>{});
+
 render();
+// Show an install action when Chrome considers the PWA installable.
+let deferredInstallPrompt=null;
+const installBar=document.createElement("div");
+installBar.id="installPromptBar";
+installBar.style.cssText="display:none;position:fixed;left:14px;right:14px;bottom:58px;z-index:10;background:#fff;border:1px solid #dce7df;border-radius:15px;padding:12px 14px;box-shadow:0 8px 30px #102d2226;align-items:center;justify-content:space-between;gap:12px";
+installBar.innerHTML='<div><b>Install YatraTrack</b><div style="font-size:12px;color:#66756f">Add it to your home screen</div></div><button id="installYatraBtn" class="btn">Install</button>';
+document.body.appendChild(installBar);
+window.addEventListener("beforeinstallprompt",event=>{
+ event.preventDefault();
+ deferredInstallPrompt=event;
+ installBar.style.display="flex";
+});
+document.getElementById("installYatraBtn").addEventListener("click",async()=>{
+ if(!deferredInstallPrompt)return;
+ deferredInstallPrompt.prompt();
+ await deferredInstallPrompt.userChoice;
+ deferredInstallPrompt=null;
+ installBar.style.display="none";
+});
+window.addEventListener("appinstalled",()=>{
+ installBar.style.display="none";
+});
+if(window.matchMedia("(display-mode: standalone)").matches){
+ installBar.style.display="none";
+}
 </script></body></html>
