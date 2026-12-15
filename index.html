@@ -205,4 +205,78 @@ function toast(s){let t=document.getElementById("yt-toast");if(!t){t=document.cr
  document.getElementById("importBackup").onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const x=JSON.parse(await file.text());if(x.app!=="YatraTrack"||!x.data||typeof x.data!=="object")throw Error("This is not a YatraTrack backup.");if(!confirm("Restore this backup? Current YatraTrack records on this device will be replaced."))return;keys().forEach(k=>localStorage.removeItem(k));Object.entries(x.data).forEach(([k,v])=>{if(allowed(k)&&typeof v==="string")localStorage.setItem(k,v)});location.reload()}catch(err){document.getElementById("backupStatus").textContent="Restore failed: "+err.message}finally{e.target.value=""}};
  Promise.resolve(window.yatraLocalDBReady).then(ok=>{document.getElementById("localDbStatus").textContent=ok?"IndexedDB ready":"Browser storage fallback";if(navigator.storage?.estimate)navigator.storage.estimate().then(x=>document.getElementById("storageEstimate").textContent=((x.usage||0)/1048576).toFixed(2)+" MB used");if(navigator.storage?.persist)navigator.storage.persist().then(x=>document.getElementById("backupStatus").textContent=x?"Persistent storage granted by browser. Keep backups anyway.":"Browser may clear local data under storage pressure; keep backups.")});
 })();
-</script></body></html>
+</script>
+<style>
+#ytAuthGate{position:fixed;inset:0;z-index:9999;background:#f3f6f2;display:flex;align-items:center;justify-content:center;padding:18px}
+#ytAuthGate .authcard{width:min(420px,100%);background:white;border:1px solid #e3eae4;border-radius:20px;padding:24px;box-shadow:0 12px 40px #17352f20}
+#ytAuthGate select,#ytAuthGate input{width:100%;padding:12px;border:1px solid #dce5de;border-radius:10px;margin:7px 0 14px}
+.yt-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.yt-tabs button{border:1px solid var(--line);border-radius:99px;background:#fff;padding:8px 12px}.yt-tabs button.active{background:var(--brand);color:#fff}
+.yt-expense{border-bottom:1px solid var(--line);padding:12px 0}.yt-expense small{display:block;color:var(--muted)}
+.yt-receipt{max-width:100%;font-size:12px}
+</style>
+<div id="ytAuthGate">
+ <div class="authcard">
+  <div style="font-size:28px;text-align:center">🕉</div><h2 style="text-align:center;margin:5px 0">YatraTrack</h2>
+  <p class="muted" style="text-align:center">Select your family profile and enter PIN</p>
+  <label for="ytLoginName">Your profile</label>
+  <select id="ytLoginName"><option>Kishor</option><option>Varun</option><option>Pooja</option><option>Pallavi</option></select>
+  <label for="ytLoginPin">PIN</label><input id="ytLoginPin" type="password" inputmode="numeric" maxlength="8" placeholder="Enter PIN">
+  <button class="btn" id="ytLoginBtn" style="width:100%">Sign in</button>
+  <p id="ytLoginMessage" class="muted" role="status"></p>
+ </div>
+</div>
+<script>
+(function(){
+ const API='https://script.google.com/macros/s/AKfycbwxh6q8SXWzLuiOhaDD60J7-b0evbaxe75sAirzUBOaQKDTq8SDRD-oNU_ZSGrkeg/exec';
+ const gate=document.getElementById('ytAuthGate'), loginBtn=document.getElementById('ytLoginBtn'), loginMsg=document.getElementById('ytLoginMessage');
+ const post=async(payload)=>{
+   const res=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)});
+   if(!res.ok)throw new Error('Server response '+res.status);
+   return await res.json();
+ };
+ let session=null, allExpenses=[];
+ const money=n=>'₹'+Number(n||0).toLocaleString('en-IN');
+ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ function section(){
+  const sec=document.getElementById('expenses');
+  sec.innerHTML='<div class="card"><div class="row"><h2>Expenses</h2><span class="tag" id="ytCurrentUser"></span></div><div class="yt-tabs"><button class="active" data-exp-tab="shared">Trip expenses</button><button data-exp-tab="personal">Personal expenses</button><button data-exp-tab="activity" id="ytActivityTab" style="display:none">Activity log</button></div><div class="card" style="box-shadow:none"><h3 id="ytFormTitle">Add trip expense</h3><form id="ytExpenseForm"><div class="field"><label>Category</label><select id="ytCat"><option>Fuel</option><option>Toll / FASTag</option><option>Hotel</option><option>Food</option><option>Parking</option><option>Darshan / Donation</option><option>Medical</option><option>Shopping</option><option>Other</option></select></div><div class="field"><label>Amount (₹)</label><input id="ytAmount" type="number" min="1" required></div><div class="field"><label>Date</label><input id="ytDate" type="date" required></div><div class="field"><label>Notes</label><input id="ytNote" placeholder="What was this expense for?"></div><div class="field"><label>Transaction ID / UPI reference (optional)</label><input id="ytTxn" placeholder="UPI reference / transaction ID"></div><div class="field"><label>Receipt or payment screenshot (optional, max 5 MB)</label><input id="ytReceipt" type="file" accept="image/*"></div><button class="btn" id="ytSaveExpense">Save expense</button></form><p class="muted" id="ytExpenseMsg"></p></div><div class="card" style="box-shadow:none"><div class="row"><h3 id="ytListTitle">Shared trip expenses</h3><b id="expenseTotal">₹0</b></div><div id="expenseBreakdown"></div><div id="expenseRows"></div></div></div><div class="card"><h3>Local backup</h3><p class="muted">Use the Backup tab for your browser-only itinerary backup. Shared expenses are stored in your Google Sheet.</p></div>';
+  document.getElementById('ytDate').value=new Date().toISOString().slice(0,10);
+  document.getElementById('ytActivityTab').style.display=session.user.role==='admin'?'':'none';
+  document.getElementById('ytCurrentUser').textContent=session.user.name+(session.user.role==='admin'?' · Admin':' · Contributor');
+  document.querySelectorAll('[data-exp-tab]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-exp-tab]').forEach(x=>x.classList.toggle('active',x===b));renderTab(b.dataset.expTab)}));
+  document.getElementById('ytExpenseForm').addEventListener('submit',saveExpense);
+ }
+ let currentTab='shared';
+ function renderTab(tab){
+  currentTab=tab;
+  const form=document.getElementById('ytExpenseForm'), formTitle=document.getElementById('ytFormTitle');
+  form.style.display=tab==='activity'?'none':'';
+  formTitle.textContent=tab==='personal'?'Add personal expense':'Add trip expense';
+  document.getElementById('ytListTitle').textContent=tab==='personal'?'Your personal expenses':tab==='activity'?'Activity log':'Shared trip expenses';
+  const rows=tab==='activity'?(session.data.activity||[]).map(a=>({id:a.recordId,createdBy:a.actor,date:a.timestamp,cat:a.action,amount:'',note:a.details,transactionId:''})):allExpenses.filter(x=>x.type===tab);
+  document.getElementById('expenseTotal').textContent=tab==='activity'?'':money(rows.reduce((s,x)=>s+Number(x.amount||0),0));
+  document.getElementById('expenseBreakdown').innerHTML='';
+  document.getElementById('expenseRows').innerHTML=rows.slice().reverse().map(x=>'<div class="yt-expense"><b>'+esc(x.category||x.cat)+' · '+(x.amount!==''?money(x.amount):'')+'</b><small>'+esc(x.date)+' · '+esc(x.createdBy||'')+' · '+esc(x.note||'')+'</small>'+(x.transactionId?'<small>Transaction: '+esc(x.transactionId)+'</small>':'')+(x.receiptUrl?'<small><a href="'+esc(x.receiptUrl)+'" target="_blank" rel="noreferrer">View receipt</a></small>':'')+(x.action?'<small>'+esc(x.action)+' — '+esc(x.details)+'</small>':'')+((session.user.role==='admin'&&tab!=='activity')?'<button class="btn danger" data-yt-del="'+esc(x.id)+'">Delete</button>':'')+'</div>').join('')||'<p class="muted">No records yet.</p>';
+  document.querySelectorAll('[data-yt-del]').forEach(b=>b.addEventListener('click',async()=>{if(!confirm('Kishor, are you sure you want to delete this expense? The record will remain in the audit sheet.'))return;try{const r=await post({action:'delete',token:session.token,id:b.dataset.ytDel});if(!r.ok)throw Error(r.error);await refresh();}catch(e){alert(e.message)}}));
+ }
+ async function refresh(){const r=await post({action:'list',token:session.token});if(!r.ok)throw Error(r.error||'Could not load expenses');session.data=r;allExpenses=r.expenses||[];renderTab(currentTab)}
+ async function saveExpense(e){
+  e.preventDefault();const btn=document.getElementById('ytSaveExpense'),msg=document.getElementById('ytExpenseMsg');btn.disabled=true;msg.textContent='Saving…';
+  try{
+   const file=document.getElementById('ytReceipt').files[0];let receipt=null;
+   if(file){if(file.size>5*1024*1024)throw Error('Please choose an image smaller than 5 MB.');receipt={name:file.name,mimeType:file.type,data:await new Promise((ok,no)=>{const rd=new FileReader();rd.onload=()=>ok(String(rd.result).split(',')[1]);rd.onerror=no;rd.readAsDataURL(file)})}}
+   const expense={type:currentTab==='personal'?'personal':'shared',category:document.getElementById('ytCat').value,amount:Number(document.getElementById('ytAmount').value),date:document.getElementById('ytDate').value,note:document.getElementById('ytNote').value,transactionId:document.getElementById('ytTxn').value,receipt};
+   const r=await post({action:'add',token:session.token,expense});if(!r.ok)throw Error(r.error||'Could not save');
+   e.target.reset();document.getElementById('ytDate').value=new Date().toISOString().slice(0,10);msg.textContent='Expense saved to the shared Google Sheet.';await refresh();
+  }catch(err){msg.textContent='Save failed: '+err.message}finally{btn.disabled=false}
+ }
+ loginBtn.addEventListener('click',async()=>{
+  loginBtn.disabled=true;loginMsg.textContent='Signing in…';
+  try{const r=await post({action:'login',name:document.getElementById('ytLoginName').value,pin:document.getElementById('ytLoginPin').value});if(!r.ok)throw Error(r.error||'Login failed');session={token:r.token,user:r.user,data:{}};section();await refresh();gate.style.display='none';document.getElementById('ytLoginPin').value='';}
+  catch(e){loginMsg.textContent='Could not sign in: '+e.message+' (Check deployment access and connection).'}
+  finally{loginBtn.disabled=false}
+ });
+ document.getElementById('ytLoginPin').addEventListener('keydown',e=>{if(e.key==='Enter')loginBtn.click()});
+})();
+</script>
+</body></html>
