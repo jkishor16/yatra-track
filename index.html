@@ -272,11 +272,22 @@ function toast(s){let t=document.getElementById("yt-toast");if(!t){t=document.cr
  }
  loginBtn.addEventListener('click',async()=>{
   loginBtn.disabled=true;loginMsg.textContent='Signing in…';
-  try{const r=await post({action:'login',name:document.getElementById('ytLoginName').value,pin:document.getElementById('ytLoginPin').value});if(!r.ok)throw Error(r.error||'Login failed');session={token:r.token,user:r.user,data:{}};section();await refresh();gate.style.display='none';document.getElementById('ytLoginPin').value='';}
+  try{const r=await post({action:'login',name:document.getElementById('ytLoginName').value,pin:document.getElementById('ytLoginPin').value});if(!r.ok)throw Error(r.error||'Login failed');session={token:r.token,user:r.user,data:{}};localStorage.setItem('yt-shared-session',JSON.stringify({token:r.token,user:r.user}));section();await refresh();gate.style.display='none';document.getElementById('ytLoginPin').value='';}
   catch(e){loginMsg.textContent='Could not sign in: '+e.message+' (Check deployment access and connection).'}
   finally{loginBtn.disabled=false}
  });
  document.getElementById('ytLoginPin').addEventListener('keydown',e=>{if(e.key==='Enter')loginBtn.click()});
+ const saved=localStorage.getItem('yt-shared-session');
+ if(saved){
+  try{
+   const cached=JSON.parse(saved);
+   if(cached&&cached.token&&cached.user){
+    session={token:cached.token,user:cached.user,data:{}};
+    section();
+    refresh().then(()=>{gate.style.display='none';}).catch(()=>{localStorage.removeItem('yt-shared-session');session=null;gate.style.display='flex';});
+   }else{localStorage.removeItem('yt-shared-session');}
+  }catch(e){localStorage.removeItem('yt-shared-session');}
+ }
 })();
 </script>
 </body></html>
