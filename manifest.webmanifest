@@ -1,0 +1,10 @@
+{
+  "name": "YatraTrack – Family Yatra Companion",
+  "short_name": "YatraTrack",
+  "description": "Family road trip and Jyotirlinga yatra tracker",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f3f6f2",
+  "theme_color": "#123b35",
+  "icons": []
+}
