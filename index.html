@@ -1,293 +1,766 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#123b35"><meta name="description" content="Family road trip and Jyotirlinga yatra companion">
-<link rel="manifest" href="manifest.webmanifest">
-<title>YatraTrack · Family Yatra Companion</title>
-<style>
-:root{--ink:#17352f;--muted:#66756f;--brand:#176b58;--bg:#f3f6f2;--card:#fff;--line:#e3eae4;--gold:#d89b36;--red:#b84d43}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}button,input,textarea,select{font:inherit}button{cursor:pointer}.top{background:linear-gradient(135deg,#123b35,#1d7560);color:#fff;padding:24px 18px 28px;border-radius:0 0 26px 26px}.wrap{max-width:980px;margin:auto}.brand{display:flex;align-items:center;justify-content:space-between}.brand small{opacity:.8}.hero h1{font-size:27px;margin:20px 0 4px}.hero p{margin:0;opacity:.85}.pill{display:inline-block;border:1px solid #ffffff55;border-radius:99px;padding:4px 10px;font-size:12px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:20px}.stat{background:#ffffff18;border:1px solid #ffffff28;border-radius:14px;padding:11px}.stat b{display:block;font-size:19px}.stat span{font-size:11px;opacity:.8}.nav{display:flex;gap:8px;overflow:auto;padding:14px 14px 4px;position:sticky;top:0;background:var(--bg);z-index:3}.nav button{white-space:nowrap;border:1px solid var(--line);background:#fff;border-radius:99px;padding:9px 13px;color:var(--ink)}.nav button.active{background:var(--brand);color:#fff;border-color:var(--brand)}main{padding:12px 14px 90px}.section{display:none}.section.active{display:block}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.card{background:var(--card);border:1px solid var(--line);border-radius:17px;padding:15px;margin-bottom:12px;box-shadow:0 2px 8px #163d2910}.card h2,.card h3{margin:0 0 8px}.muted{color:var(--muted);font-size:13px}.big{font-size:25px;font-weight:750}.row{display:flex;align-items:center;justify-content:space-between;gap:12px}.tag{font-size:11px;background:#eaf4ef;color:#176b58;padding:4px 8px;border-radius:99px}.btn{border:0;background:var(--brand);color:white;border-radius:11px;padding:10px 13px;font-weight:650}.btn.secondary{background:#e8f0eb;color:var(--ink)}.btn.danger{background:#fff0ed;color:var(--red)}.field{display:grid;gap:5px;margin:10px 0}.field label{font-size:12px;color:var(--muted);font-weight:650}.field input,.field textarea,.field select{width:100%;border:1px solid var(--line);background:#fff;border-radius:10px;padding:11px;color:var(--ink)}.field textarea{min-height:72px}.item{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}.item:last-child{border:0}.item input{margin-top:5px;accent-color:var(--brand)}.item.done .itemtext{text-decoration:line-through;color:#84918a}.day{border-left:3px solid var(--brand);padding-left:13px;margin:14px 0}.day h3{margin:0}.day .date{font-size:12px;color:var(--muted)}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.progress{height:8px;border-radius:20px;background:#e8eee9;overflow:hidden}.progress span{display:block;height:100%;background:#21936f;width:0}.bottom{position:fixed;bottom:0;left:0;right:0;background:#ffffffed;border-top:1px solid var(--line);padding:10px 14px;text-align:center;font-size:11px;color:var(--muted);backdrop-filter:blur(8px)}a{color:var(--brand)}.empty{color:var(--muted);padding:16px;text-align:center}@media(max-width:600px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(3,1fr)}.stat b{font-size:16px}.hero h1{font-size:24px}} 
-</style>
-<script>
-(function(){
- const DB="YatraTrackLocalDB",STORE="kv";let db=null;
- const originalSet=Storage.prototype.setItem,originalRemove=Storage.prototype.removeItem;
- function put(k,v){if(db)try{db.transaction(STORE,"readwrite").objectStore(STORE).put({key:k,value:v})}catch(e){console.warn("IndexedDB save failed",e)}}
- Storage.prototype.setItem=function(k,v){originalSet.call(this,k,v);if(this===localStorage)put(String(k),String(v))};
- Storage.prototype.removeItem=function(k){originalRemove.call(this,k);if(this===localStorage&&db)db.transaction(STORE,"readwrite").objectStore(STORE).delete(String(k))};
- window.yatraLocalDBReady=new Promise((resolve)=>{
-  if(!("indexedDB" in window)){resolve(false);return}
-  const req=indexedDB.open(DB,1);
-  req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains(STORE))req.result.createObjectStore(STORE,{keyPath:"key"})};
-  req.onerror=()=>resolve(false);
-  req.onsuccess=async()=>{db=req.result;
-   try{
-    const rows=await new Promise((ok,no)=>{const q=db.transaction(STORE,"readonly").objectStore(STORE).getAll();q.onsuccess=()=>ok(q.result||[]);q.onerror=()=>no(q.error)});
-    let restored=false;
-    rows.forEach(row=>{if(localStorage.getItem(row.key)===null){originalSet.call(localStorage,row.key,row.value);restored=true}});
-    for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k!==null)put(k,localStorage.getItem(k))}
-    if(restored&&!sessionStorage.getItem("yt-idb-restored")){sessionStorage.setItem("yt-idb-restored","1");location.reload()}
-    resolve(true);
-   }catch(e){console.warn(e);resolve(false)}
-  };
- });
-})();
-</script></head>
-<body>
-<header class="top"><div class="wrap">
-<div class="brand"><div><strong>🕉 YatraTrack</strong><br><small>Family Yatra Companion</small></div><span class="pill">OFFLINE READY</span></div>
-<div class="hero"><h1>Mahadev Jyotirlinga Yatra</h1><p>Thane · Ujjain · Omkareshwar · Indore · Ellora · Shegaon</p></div>
-<div class="stats"><div class="stat"><b id="countdown">—</b><span>Days to departure</span></div><div class="stat"><b id="kmStat">0 km</b><span>Distance logged</span></div><div class="stat"><b id="spentStat">₹0</b><span>Trip expenses</span></div></div>
-</div></header>
-<nav class="nav" id="nav"><button class="active" data-tab="overview">Overview</button><button data-tab="itinerary">Itinerary</button><button data-tab="temples">Darshan</button><button data-tab="expenses">Expenses</button><button data-tab="tracking">Tracking</button><button data-tab="checklist">Checklist</button><button data-tab="emergency">Emergency</button></nav>
-<main class="wrap">
-<section id="overview" class="section active">
-<div class="grid">
-<div class="card"><div class="muted">TRIP DATES</div><h2>26 Dec 2026 – 2 Jan 2027</h2><span class="tag">8 days · 7 nights</span><p class="muted">4 adults + children aged 10, 3 and 1. Vehicle: 7-seater.</p></div>
-<div class="card"><div class="muted">BUDGET CONTROL</div><div class="big" id="budgetRemain">₹75,000</div><p class="muted">Remaining from ₹75,000 target</p><div class="progress"><span id="budgetBar"></span></div></div>
-</div>
-<div class="card"><h2>Journey route</h2><p class="muted">Thane → Ujjain → Omkareshwar → Indore → Chhatrapati Sambhajinagar → Grishneshwar → Ellora → Daulatabad → Shegaon → Thane</p><div class="actions"><a class="btn" target="_blank" rel="noreferrer" href="https://www.google.com/maps/dir/Thane/Ujjain/Omkareshwar/Indore/Chhatrapati+Sambhajinagar/Grishneshwar/Ellora/Daulatabad/Shegaon/Thane">Open route in Google Maps ↗</a></div></div>
-<div class="card"><h2>Next key actions</h2><div id="nextActions"></div></div>
-<div class="card"><h2>Trip snapshot</h2><div class="row"><span class="muted">Estimated round trip</span><b>2,200–2,350 km</b></div><div class="row"><span class="muted">Budget target</span><b>₹60,000–₹75,000</b></div><div class="row"><span class="muted">Hotel plan</span><b>2 rooms · 7 nights</b></div><p class="muted">Estimates only. Enter actual values as you travel.</p></div>
-</section>
-<section id="itinerary" class="section"><div class="card"><h2>Day-wise itinerary</h2><div id="days"></div></div></section>
-<section id="temples" class="section"><div class="card"><h2>Temple & Aarti booking tracker</h2><p class="muted">Record booking status and reference numbers. This app does not book temple slots.</p><div id="templeList"></div></div></section>
-<section id="expenses" class="section"><div class="card"><h2>Add an expense</h2><form id="expenseForm"><div class="field"><label>Category</label><select id="expenseCat"><option>Fuel</option><option>Toll / FASTag</option><option>Hotel</option><option>Food</option><option>Parking</option><option>Darshan / Donation</option><option>Medical</option><option>Other</option></select></div><div class="field"><label>Amount (₹)</label><input id="expenseAmount" type="number" min="1" required placeholder="e.g. 1500"></div><div class="field"><label>Date</label><input id="expenseDate" type="date" required></div><div class="field"><label>Notes</label><input id="expenseNote" placeholder="Petrol pump, hotel, meal..."></div><button class="btn">Save expense</button></form></div><div class="card"><div class="row"><h2>Expense summary</h2><b id="expenseTotal">₹0</b></div><div id="expenseBreakdown"></div></div><div class="card"><h2>Transactions</h2><div id="expenseRows"></div></div></section>
-<section id="tracking" class="section"><div class="card"><h2>Distance & location log</h2><p class="muted">Location is requested only when you press the button. GPS may not work indoors and requires browser permission.</p><div class="field"><label>Odometer reading (km)</label><input id="odo" type="number" min="0" placeholder="Enter current odometer"></div><div class="field"><label>Location / stop note</label><input id="locNote" placeholder="e.g. Nashik fuel stop"></div><div class="actions"><button class="btn" id="saveOdo">Save odometer</button><button class="btn secondary" id="gps">Get current GPS</button></div><p id="gpsResult" class="muted"></p><div id="odoRows"></div></div></section>
-<section id="checklist" class="section"><div class="card"><h2>Packing & safety checklist</h2><p class="muted">Tick items as you prepare. Progress is saved on this device.</p><div id="checks"></div></div></section>
-<section id="emergency" class="section"><div class="card"><h2>Emergency information</h2><div class="grid"><div><div class="muted">All India emergency</div><div class="big">112</div></div><div><div class="muted">Ambulance</div><div class="big">108</div></div></div><p class="muted">Verify local hospital and roadside assistance numbers before departure. Add your vehicle insurer's assistance number below.</p><div class="field"><label>Roadside assistance / insurer phone</label><input id="roadside" placeholder="Add phone number"></div><div class="field"><label>Family emergency contact</label><input id="familyPhone" placeholder="Add phone number"></div><div class="field"><label>Child medical notes / allergies (store carefully)</label><textarea id="medical" placeholder="Optional. Avoid storing sensitive details on a shared device."></textarea></div><button class="btn" id="saveEmergency">Save emergency details</button></div>
-<div class="card"><h2>Baby & child travel essentials</h2><p>Infant car seat, toddler restraint, diapers, wipes, formula/food, feeding bottles, warm clothes, blankets, stroller, prescribed medicines and prescriptions.</p><p class="muted">Never leave children unattended in the vehicle. Use age-appropriate child restraints.</p></div></section>
-</main><footer class="bottom">YatraTrack · Your data is saved in this browser on this device. Export a backup regularly.</footer>
-<script>
-const trip={start:"2026-12-26T05:00:00",budget:75000,days:[
-["26 Dec · Day 1","Thane → Ujjain","Depart 5:00 AM · approx. 693 km · Overnight Ujjain"],
-["27 Dec · Day 2","Ujjain – Mahakal","Bhasma Aarti target 4:00 AM · Mahakal darshan · Kal Bhairav · Harsiddhi · Overnight Ujjain"],
-["28 Dec · Day 3","Ujjain → Omkareshwar","Omkareshwar & Mamleshwar darshan · Narmada Aarti · Overnight Omkareshwar"],
-["29 Dec · Day 4","Omkareshwar → Indore","Rajwada · Khajrana Ganesh · Annapurna · Overnight Indore"],
-["30 Dec · Day 5","Indore → Chhatrapati Sambhajinagar","Highway journey · Overnight Sambhajinagar"],
-["31 Dec · Day 6","Grishneshwar · Ellora · Daulatabad","Jyotirlinga darshan · Kailasa Temple Cave 16 · Fort visit · Overnight Sambhajinagar"],
-["1 Jan · Day 7","Sambhajinagar → Shegaon","Gajanan Maharaj darshan · Anand Sagar if open · Overnight Shegaon"],
-["2 Jan · Day 8","Shegaon → Thane","Early departure · return home"]
-]};
-const temples=["Mahakal Bhasma Aarti · 27 Dec · 4:00 AM","Mahakaleshwar darshan","Omkareshwar Jyotirlinga","Narmada Aarti","Mamleshwar Jyotirlinga","Grishneshwar Jyotirlinga","Gajanan Maharaj darshan"];
-const checklist=["Confirm 7-seater boot capacity with all seats occupied","Infant rear-facing car seat","Age-appropriate restraint for 3-year-old","Seat belt for 10-year-old","Vehicle service, tyres, brakes and battery","Driving licence, RC, insurance and PUC","FASTag balance","Temple booking confirmations and ID proofs","Hotel confirmations and parking","Prescription medicines and first-aid kit","Baby food, diapers, wipes and feeding supplies","Warm clothes, blankets and comfortable shoes","Water, snacks, power banks and chargers","Spare tyre, jack, inflator and torch","Emergency contacts and roadside assistance"];
-const defaults={expenses:[],odos:[],checks:{},temples:{},bookings:{},emergency:{}};
-let data={...defaults,...JSON.parse(localStorage.getItem("yatratrack-v1")||"{}")};
-function save(){localStorage.setItem("yatratrack-v1",JSON.stringify(data));render()}
-function money(n){return "₹"+Number(n||0).toLocaleString("en-IN")}
-function el(id){return document.getElementById(id)}
-function render(){
- const spent=data.expenses.reduce((s,x)=>s+Number(x.amount),0),km=data.odos.length>1?Math.max(...data.odos.map(x=>x.km))-Math.min(...data.odos.map(x=>x.km)):0;
- el("spentStat").textContent=money(spent);el("kmStat").textContent=km.toLocaleString("en-IN")+" km";el("budgetRemain").textContent=money(Math.max(0,trip.budget-spent));el("budgetBar").style.width=Math.min(100,spent/trip.budget*100)+"%";
- const days=Math.ceil((new Date(trip.start)-new Date())/86400000);el("countdown").textContent=days>0?days:days===0?"Today":"Started";
- el("days").innerHTML=trip.days.map((d,i)=>'<div class="day"><div class="date">'+d[0]+'</div><h3>'+d[1]+'</h3><p class="muted">'+d[2]+'</p></div>').join("");
- el("templeList").innerHTML=temples.map((t,i)=>'<div class="item"><div style="flex:1"><b>'+t+'</b><div class="field"><label>Status</label><select data-temple="'+i+'"><option value="Not booked">Not booked</option><option value="Booked">Booked</option><option value="Completed">Completed</option><option value="Check required">Check required</option></select></div><div class="field"><label>Reference / notes</label><input data-ref="'+i+'" placeholder="Booking ID or notes"></div></div></div>').join("");
- temples.forEach((_,i)=>{const s=document.querySelector('[data-temple="'+i+'"]'),r=document.querySelector('[data-ref="'+i+'"]');s.value=data.temples[i]?.status||"Not booked";r.value=data.temples[i]?.ref||"";s.onchange=()=>{data.temples[i]={...(data.temples[i]||{}),status:s.value};persist()};r.onchange=()=>{data.temples[i]={...(data.temples[i]||{}),ref:r.value};persist()}});
- const cats={};data.expenses.forEach(x=>cats[x.cat]=(cats[x.cat]||0)+Number(x.amount));el("expenseTotal").textContent=money(spent);el("expenseBreakdown").innerHTML=Object.entries(cats).map(([k,v])=>'<div class="row"><span>'+k+'</span><b>'+money(v)+'</b></div>').join("")||'<p class="muted">No expenses added yet.</p>';
- el("expenseRows").innerHTML=data.expenses.slice().reverse().map((x,i)=>'<div class="item"><div style="flex:1"><b>'+x.cat+' · '+money(x.amount)+'</b><div class="muted">'+x.date+' · '+(x.note||"No note")+'</div></div><button class="btn danger" data-del="'+(data.expenses.length-1-i)+'">Delete</button></div>').join("")||'<p class="muted">No transactions yet.</p>';
- document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{data.expenses.splice(Number(b.dataset.del),1);save()});
- el("checks").innerHTML=checklist.map((x,i)=>'<div class="item '+(data.checks[i]?"done":"")+'"><input type="checkbox" data-check="'+i+'" '+(data.checks[i]?"checked":"")+'><div class="itemtext">'+x+'</div></div>').join("");
- document.querySelectorAll("[data-check]").forEach(b=>b.onchange=()=>{data.checks[b.dataset.check]=b.checked;save()});
- el("odoRows").innerHTML=data.odos.slice().reverse().map(x=>'<div class="item"><div><b>'+x.km.toLocaleString('en-IN')+' km</b><div class="muted">'+x.time+' · '+(x.note||"")+'</div></div></div>').join("")||'<p class="muted">No odometer readings yet.</p>';
- const pending=temples.filter((_,i)=>!data.temples[i]||data.temples[i].status!=="Booked").slice(0,3);el("nextActions").innerHTML=pending.map(x=>'<div class="item">'+x+' — <span class="muted">check booking</span></div>').join("")||"All temple bookings marked booked.";
-}
-function persist(){localStorage.setItem("yatratrack-v1",JSON.stringify(data))}
-document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll(".nav button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".section").forEach(x=>x.classList.toggle("active",x.id===b.dataset.tab))});
-el("expenseDate").value=new Date().toISOString().slice(0,10);el("expenseForm").onsubmit=e=>{e.preventDefault();data.expenses.push({cat:el("expenseCat").value,amount:Number(el("expenseAmount").value),date:el("expenseDate").value,note:el("expenseNote").value});e.target.reset();el("expenseDate").value=new Date().toISOString().slice(0,10);save()};
-el("saveOdo").onclick=()=>{const km=Number(el("odo").value);if(!km||km<0)return alert("Enter a valid odometer reading");data.odos.push({km,note:el("locNote").value,time:new Date().toLocaleString()});el("odo").value="";el("locNote").value="";save()};
-el("gps").onclick=()=>{if(!navigator.geolocation){el("gpsResult").textContent="GPS is not supported by this browser.";return}el("gpsResult").textContent="Requesting location…";navigator.geolocation.getCurrentPosition(p=>{el("gpsResult").textContent="Coordinates: "+p.coords.latitude.toFixed(5)+", "+p.coords.longitude.toFixed(5)+" · Accuracy "+Math.round(p.coords.accuracy)+" m";},e=>el("gpsResult").textContent="Location unavailable: "+e.message,{enableHighAccuracy:true,timeout:12000})};
-el("saveEmergency").onclick=()=>{data.emergency={roadside:el("roadside").value,familyPhone:el("familyPhone").value,medical:el("medical").value};persist();alert("Emergency details saved on this device.")};
-["roadside","familyPhone","medical"].forEach(k=>el(k).value=data.emergency[k]||"");
-if("serviceWorker" in navigator && location.protocol.startsWith("http"))navigator.serviceWorker.register("./sw.js").catch(()=>{});
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <title>YatraTrack — Family Trip Expenses</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #ea580c;
+      --primary-dark: #c2410c;
+      --primary-soft: #fff7ed;
+      --danger: #dc2626;
+      --success: #16a34a;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .hidden { display: none !important; }
+    .container { max-width: 540px; margin: 0 auto; padding: 14px 14px 80px; }
 
-render();
-// Show an install action when Chrome considers the PWA installable.
-let deferredInstallPrompt=null;
-const installBar=document.createElement("div");
-installBar.id="installPromptBar";
-installBar.style.cssText="display:none;position:fixed;left:14px;right:14px;bottom:58px;z-index:10;background:#fff;border:1px solid #dce7df;border-radius:15px;padding:12px 14px;box-shadow:0 8px 30px #102d2226;align-items:center;justify-content:space-between;gap:12px";
-installBar.innerHTML='<div><b>Install YatraTrack</b><div style="font-size:12px;color:#66756f">Add it to your home screen</div></div><button id="installYatraBtn" class="btn">Install</button>';
-document.body.appendChild(installBar);
-window.addEventListener("beforeinstallprompt",event=>{
- event.preventDefault();
- deferredInstallPrompt=event;
- installBar.style.display="flex";
-});
-document.getElementById("installYatraBtn").addEventListener("click",async()=>{
- if(!deferredInstallPrompt)return;
- deferredInstallPrompt.prompt();
- await deferredInstallPrompt.userChoice;
- deferredInstallPrompt=null;
- installBar.style.display="none";
-});
-window.addEventListener("appinstalled",()=>{
- installBar.style.display="none";
-});
-if(window.matchMedia("(display-mode: standalone)").matches){
- installBar.style.display="none";
-}
-</script>
-<style>
-:root[data-theme="dark"]{--ink:#e6f1eb;--muted:#a4b4ac;--bg:#101b19;--card:#192724;--line:#30423b;--brand:#65c5a2}
-:root[data-theme="dark"] .nav{background:var(--bg)}:root[data-theme="dark"] .nav button,:root[data-theme="dark"] .field input,:root[data-theme="dark"] .field textarea,:root[data-theme="dark"] .field select{background:var(--card);color:var(--ink);border-color:var(--line)}
-.daynav{display:flex;gap:7px;overflow:auto;padding:8px 0}.daynav button{white-space:nowrap;border:1px solid var(--line);border-radius:99px;padding:8px 12px;background:var(--card);color:var(--ink)}.daynav button.active{background:var(--brand);color:white}.daypane{display:none}.daypane.active{display:block}.schedule{display:grid;grid-template-columns:100px 1fr;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.schedule b{color:var(--brand)}.history{line-height:1.8}.songrow{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.auto-note{font-size:12px;color:var(--muted)}#themeToggle{border:1px solid #ffffff66;background:#ffffff18;color:white;border-radius:99px;padding:7px 10px}
-</style>
-<script>
-(()=>{
-const $=id=>document.getElementById(id);
-const nav=$("nav");
-const theme=document.createElement("button");theme.id="themeToggle";theme.textContent="🌙 Dark";document.querySelector(".brand").appendChild(theme);
-function setTheme(t){document.documentElement.dataset.theme=t;localStorage.setItem("yatratrack-theme",t);theme.textContent=t==="dark"?"☀️ Light":"🌙 Dark";document.querySelector('meta[name="theme-color"]').content=t==="dark"?"#101b19":"#123b35"}
-setTheme(localStorage.getItem("yatratrack-theme")||"light");theme.onclick=()=>setTheme(document.documentElement.dataset.theme==="dark"?"light":"dark");
-const addTab=(id,label)=>{const b=document.createElement("button");b.dataset.tab=id;b.textContent=label;nav.appendChild(b);b.onclick=()=>show(id)};
-function show(id){document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===id));document.querySelectorAll(".section").forEach(s=>s.classList.toggle("active",s.id===id));window.scrollTo({top:0,behavior:"smooth"})}
-function addSection(id,html){const s=document.createElement("section");s.id=id;s.className="section";s.innerHTML=html;document.querySelector("main").appendChild(s)}
-addTab("templeMarathi","मंदिर इतिहास");addTab("songsStories","गाणी व गोष्टी");
-addSection("templeMarathi",'<div class="card"><h2>मंदिरांचा इतिहास – मराठीत</h2><p class="muted">पुराणकथा आणि ऐतिहासिक नोंदी यांतील फरक लक्षात घेऊन दिलेली संक्षिप्त माहिती.</p><div id="histories"></div></div>');
-addSection("songsStories",'<div class="card"><h2>🎵 भक्तिगीते</h2><p class="muted">गाणे ऐकण्यासाठी YouTube शोध उघडा; येथे ऑडिओ कॉपी केलेला नाही.</p><div id="songlist"></div></div><div class="card"><h2>📖 मुलांसाठी कथा</h2><div id="storylist"></div></div>');
-const history=[
-["महाकालेश्वर – उज्जैन","उज्जैनची अवंतिका नगरी प्राचीन काळापासून धार्मिक केंद्र म्हणून ओळखली जाते. महाकालेश्वर हे बारा ज्योतिर्लिंगांपैकी एक असून दक्षिणमुखी शिवलिंगासाठी प्रसिद्ध आहे. मंदिराच्या इतिहासात प्राचीन उल्लेख, मध्ययुगीन विध्वंस आणि अठराव्या शतकातील मराठा काळातील पुनर्बांधणी यांचा समावेश होतो. भस्म आरती जीवनाच्या नश्वरतेची आणि शिवभक्तीची आठवण करून देते.","https://www.shrimahakaleshwar.mp.gov.in/history","अधिकृत मंदिर इतिहास"],
-["ओंकारेश्वर","नर्मदा नदीतील मंधाता/शिवपुरी बेटाचा आकार ‘ॐ’ अक्षरासारखा असल्याची श्रद्धा आहे. पुराणकथेनुसार विंध्य पर्वताच्या तपश्चर्येनंतर शिव ओंकार स्वरूपात प्रकट झाले. येथे नर्मदा नदी, बेटावरील मंदिरे आणि ज्योतिर्लिंग परंपरा यांना विशेष महत्त्व आहे.","https://www.shriomkareshwar.org/MainTemple.aspx","अधिकृत मंदिर माहिती"],
-["ममलेश्वर / अमलेश्वर","ममलेश्वर मंदिर नर्मदेच्या दक्षिण तीरावर ओंकारेश्वर क्षेत्रात आहे. ओंकारेश्वर आणि ममलेश्वर ही दोन्ही शिवस्थाने एकत्र दर्शनासाठी महत्त्वाची मानली जातात. ज्योतिर्लिंगाचे दोन भाग झाल्याची कथा ही धार्मिक आख्यायिका आहे.","https://www.shrimamleshwar.org/Aarti.aspx","ममलेश्वर अधिकृत संकेतस्थळ"],
-["घृष्णेश्वर – वेरूळ","घृष्णेश्वर हे बारा ज्योतिर्लिंगांपैकी बारावे मानले जाते. वेरूळजवळील हे मंदिर लालसर दगडातील कोरीव शिल्पांसाठी प्रसिद्ध आहे. महाराष्ट्र पर्यटन विभागाच्या माहितीनुसार मंदिराचा संबंध शिवपुराण व स्कंदपुराणातील परंपरांशी जोडला जातो. मालोजी भोसले आणि अहिल्याबाई होळकर यांच्या काळात मंदिराच्या पुनर्बांधणी/संवर्धनाला हातभार लागला.","https://maharashtratourism.gov.in/temple/ghrishneshwar/","महाराष्ट्र पर्यटन विभाग"],
-["संत गजानन महाराज – शेगाव","भक्तपरंपरेनुसार गजानन महाराज २३ फेब्रुवारी १८७८ रोजी शेगाव येथे प्रकट झाले. त्यांच्या जन्मस्थानाबद्दल निश्चित ऐतिहासिक माहिती नाही. १९०८ मध्ये संस्थानाची स्थापना झाली आणि ८ सप्टेंबर १९१० रोजी त्यांनी समाधी घेतली, अशी संस्थान/जिल्हा प्रशासनाच्या नोंदीत माहिती आहे. ‘गण गण गणात बोते’ हा त्यांचा प्रसिद्ध नामजप आहे.","https://zpbuldhana.maharashtra.gov.in/en/places-centres/shri-sant-gajanan-maharaj-temple-shegaon/","बुलढाणा जिल्हा प्रशासन"]
-];
-$("histories").innerHTML=history.map(h=>'<article class="card"><h3>'+h[0]+'</h3><p class="history">'+h[1]+'</p><a href="'+h[2]+'" target="_blank" rel="noreferrer">'+h[3]+' ↗</a></article>').join("");
-const schedules=[
-["महाकालेश्वर – 27 डिसेंबर",["भस्म आरती","04:00–06:00"],["दध्योदक","07:30–08:15 (हिवाळी वेळापत्रक)"],["भोग आरती","10:30–11:15"],["संध्या आरती","18:30–19:15"],["शयन आरती","22:30–23:00"]],
-["ओंकारेश्वर – 28 डिसेंबर",["मंगळ आरती","04:30–05:00"],["मध्यान्ह भोग","12:20–13:15"],["शयन आरती","21:30–22:00"]],
-["ममलेश्वर – 28 डिसेंबर",["मंगळ आरती","04:30–05:00"],["मध्यान्ह आरती","11:20–12:00"],["शयन आरती","21:00–21:30"]],
-["घृष्णेश्वर – 31 डिसेंबर",["आरती / दर्शन","वेळ मंदिर प्रशासनाकडून प्रत्यक्ष खात्री करा"]],
-["गजानन महाराज – 1 जानेवारी",["दैनंदिन आरती","पहाट, दुपार, सूर्यास्त व रात्री; स्थानिक वेळ तपासा"]]
-];
-const schedHTML=schedules.map(s=>'<h3>'+s[0]+'</h3>'+s.slice(1).map(x=>'<div class="schedule"><b>'+x[0]+'</b><span>'+x[1]+'</span></div>').join("")).join("");
-$("histories").insertAdjacentHTML("beforeend",'<article class="card"><h3>आरती वेळापत्रक – नियोजनासाठी</h3>'+schedHTML+'<p class="auto-note">वेळा बदलू शकतात. निघण्यापूर्वी मंदिराच्या अधिकृत संकेतस्थळावर किंवा कार्यालयात पुन्हा खात्री करा.</p></article>');
-const songs=["ॐ नमः शिवाय","शिव तांडव स्तोत्र","महामृत्युंजय मंत्र","लिंगाष्टकम्","रुद्राष्टकम्","जय देव जय देव जय श्री शंकरा","सुखकर्ता दुःखहर्ता","गण गण गणात बोते","गजानन महाराज आरती","नर्मदे हर"];
-$("songlist").innerHTML=songs.map(s=>'<div class="songrow"><b>🎶 '+s+'</b><a target="_blank" rel="noreferrer" href="https://www.youtube.com/results?search_query='+encodeURIComponent(s)+'">ऐका ↗</a></div>').join("");
-const stories=[["मार्कंडेय ऋषी","मार्कंडेय हा शिवभक्त बालऋषी होता. त्याच्या भक्तीची कथा धैर्य, श्रद्धा आणि संकटात शांत राहण्याचा संदेश देते."],["समुद्रमंथन आणि नीलकंठ","समुद्रमंथनातून हलाहल विष बाहेर आले, तेव्हा जगाच्या रक्षणासाठी शिवाने ते प्राशन केले, अशी पुराणकथा सांगते. या कथेतून त्याग आणि परोपकार शिकता येतो."],["विंध्य पर्वताची तपश्चर्या","पुराणपरंपरेनुसार विंध्य पर्वताने शिवाची उपासना केली आणि शिव ओंकार स्वरूपात प्रकट झाले. या कथेतून सातत्य व नम्रतेचे महत्त्व समजते."],["गजानन महाराजांचा सेवाभाव","शेगावच्या भक्तपरंपरेत महाराजांच्या साधेपणा, अन्न वाया न घालवणे, समता आणि सेवाभाव यांवर भर दिला जातो. मुलांना सेवा आणि स्वच्छतेचे महत्त्व समजावण्यासाठी ही कथा सांगता येईल."]];
-$("storylist").innerHTML=stories.map(s=>'<details style="padding:10px 0;border-bottom:1px solid var(--line)"><summary><b>'+s[0]+'</b></summary><p>'+s[1]+'</p></details>').join("");
-// Replace itinerary with day-specific tabs and tickable tasks.
-const dayData=[
-["26 Dec · Day 1","Thane → Ujjain","Thane 5:00 AM departure; highway breaks; Ujjain hotel check-in.",["Start at 5:00 AM","Plan food/restroom breaks","Check in and rest"],[]],
-["27 Dec · Day 2","Ujjain – Mahakal","Mahakal darshan, Mahakal Lok, Kal Bhairav and Harsiddhi.",["Bhasma Aarti booking / entry confirmation","Mahakal darshan","Mahakal Lok","Kal Bhairav and Harsiddhi"],[["04:00–06:00","Bhasma Aarti"],["07:30–08:15","Dadyodak Aarti"],["10:30–11:15","Bhog Aarti"],["18:30–19:15","Sandhya Aarti"],["22:30–23:00","Shayan Aarti"]]],
-["28 Dec · Day 3","Ujjain → Omkareshwar","Omkareshwar and Mamleshwar darshan; Narmada ghat.",["Drive to Omkareshwar","Omkareshwar Jyotirlinga","Mamleshwar darshan","Narmada ghat Aarti – confirm locally"],[["04:30–05:00","Omkareshwar Mangal Aarti"],["12:20–13:15","Madhyanha Bhog"],["21:30–22:00","Shayan Aarti"],["As announced","Narmada Ghat Aarti – verify locally"]]],
-["29 Dec · Day 4","Omkareshwar → Indore","Rajwada, Khajrana Ganesh and Annapurna if time permits.",["Drive to Indore","Rajwada","Khajrana Ganesh","Annapurna Temple"],[]],
-["30 Dec · Day 5","Indore → Chhatrapati Sambhajinagar","Highway travel day; hotel check-in and rest.",["Depart after breakfast","Take planned rest breaks","Check in and prepare for next day"],[]],
-["31 Dec · Day 6","Grishneshwar · Ellora · Daulatabad","Grishneshwar Jyotirlinga, Ellora Cave 16 and Daulatabad Fort.",["Grishneshwar darshan","Ellora Kailasa Temple – Cave 16","Daulatabad Fort if time/energy permits"],[["Early morning","Grishneshwar darshan; confirm Aarti time at temple"]]],
-["1 Jan · Day 7","Sambhajinagar → Shegaon","Gajanan Maharaj Samadhi Mandir; Pragat Sthal if time permits.",["Drive to Shegaon","Gajanan Maharaj darshan","Pragat Sthal / Anand Sagar – check opening"],[["Temple schedule","Check current Aarti times with Sansthan"]]],
-["2 Jan · Day 8","Shegaon → Thane","Return journey with safe rest breaks.",["Vehicle and luggage check","Depart for Thane","Take regular breaks and return safely"],[]]
-];
-const it=$("itinerary");it.innerHTML='<div class="card"><h2>Day-wise itinerary</h2><p class="muted">Select a day to see visits, tasks and Aarti timings. Tick tasks to auto-save progress.</p><div class="daynav" id="dayTabs"></div><div id="dayContent"></div></div>';
-function drawDay(i){$("dayTabs").innerHTML=dayData.map((d,j)=>'<button data-d="'+j+'" class="'+(j===i?"active":"")+'">Day '+(j+1)+'</button>').join("");$("dayContent").innerHTML='<div class="muted">'+dayData[i][0]+'</div><h2>'+dayData[i][1]+'</h2><p>'+dayData[i][2]+'</p><h3>To-do list</h3>'+dayData[i][3].map((t,j)=>'<label class="task"><input type="checkbox" data-task="'+i+'-'+j+'"><span>'+t+'</span></label>').join("")+'<h3 style="margin-top:14px">Aarti & timings</h3>'+(dayData[i][4].length?dayData[i][4].map(x=>'<div class="schedule"><b>'+x[0]+'</b><span>'+x[1]+'</span></div>').join(""):'<p class="muted">No fixed Aarti timing entered for this day.</p>')+'<p class="notice">Timings are planning references, not a guarantee. Reconfirm with temple authorities before travel.</p>';document.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>drawDay(Number(b.dataset.d)));document.querySelectorAll("[data-task]").forEach(c=>{const k=c.dataset.task;c.checked=localStorage.getItem("yt-day-"+k)==="1";c.onchange=()=>{localStorage.setItem("yt-day-"+k,c.checked?"1":"0");toast("Day task auto-saved")}})}
-drawDay(0);
-// Expense submit should refresh dashboard and return user to it.
-const form=$("expenseForm");if(form){form.addEventListener("submit",()=>{setTimeout(()=>{const ex=JSON.parse(localStorage.getItem("yatratrack-v1")||"{}").expenses||[];const box=$("dashboardExpenses");if(box)box.innerHTML=ex.slice(-4).reverse().map(x=>'<div class="row item"><span>'+x.cat+' <small>'+x.date+'</small></span><b>₹'+Number(x.amount).toLocaleString("en-IN")+'</b></div>').join("");show("overview")},100)})}
-// Persist emergency fields as the user types.
-["roadside","familyPhone","medical"].forEach(id=>{const x=$(id);if(x)x.addEventListener("input",()=>localStorage.setItem("yt-"+id,x.value))});
-// Save any typed emergency values back into the visible inputs.
-["roadside","familyPhone","medical"].forEach(id=>{const x=$(id);if(x&&localStorage.getItem("yt-"+id)!==null)x.value=localStorage.getItem("yt-"+id)});
-function toast(s){let t=document.getElementById("yt-toast");if(!t){t=document.createElement("div");t.id="yt-toast";t.style.cssText="position:fixed;bottom:60px;left:50%;transform:translateX(-50%);background:#164637;color:white;padding:8px 14px;border-radius:99px;z-index:50;font-size:12px";document.body.appendChild(t)}t.textContent=s;t.style.display="block";clearTimeout(window.ytToastTimer);window.ytToastTimer=setTimeout(()=>t.style.display="none",1200)}
-})();
-</script>
-<script>
-(function(){
- const nav=document.getElementById("nav"),main=document.querySelector("main");if(!nav||!main)return;
- const b=document.createElement("button");b.textContent="Backup";b.dataset.tab="backup";nav.appendChild(b);
- const s=document.createElement("section");s.id="backup";s.className="section";
- s.innerHTML='<div class="card"><h2>Local data & backup</h2><p class="muted">Your trip records stay in this browser on this device. IndexedDB keeps a local database copy; browser storage remains as a compatibility layer.</p><div class="row"><span>Local database</span><b id="localDbStatus">Checking…</b></div><div class="row"><span>Storage estimate</span><b id="storageEstimate">Checking…</b></div><div class="actions"><button class="btn" id="exportBackup">Export backup</button><label class="btn secondary" for="importBackup">Restore backup</label><input id="importBackup" type="file" accept="application/json,.json" hidden></div><p class="notice">Data is not shared with other phones. Export a backup regularly, especially before clearing browser data or changing phones. Restore replaces the records on this device.</p><p class="muted" id="backupStatus" aria-live="polite"></p></div>';
- main.appendChild(s);
- function show(){document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".section").forEach(x=>x.classList.toggle("active",x===s));window.scrollTo({top:0,behavior:"smooth"})}b.onclick=show;
- const allowed=k=>k==="yatratrack-v1"||k==="yatratrack-theme"||k.startsWith("yt-day-")||k.startsWith("yt-");
- function keys(){const a=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&allowed(k))a.push(k)}return a}
- function snapshot(){const data={};keys().forEach(k=>data[k]=localStorage.getItem(k));return {app:"YatraTrack",formatVersion:1,exportedAt:new Date().toISOString(),data}}
- document.getElementById("exportBackup").onclick=()=>{const blob=new Blob([JSON.stringify(snapshot(),null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="yatratrack-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();URL.revokeObjectURL(url);document.getElementById("backupStatus").textContent="Backup exported. Save the file somewhere safe."};
- document.getElementById("importBackup").onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const x=JSON.parse(await file.text());if(x.app!=="YatraTrack"||!x.data||typeof x.data!=="object")throw Error("This is not a YatraTrack backup.");if(!confirm("Restore this backup? Current YatraTrack records on this device will be replaced."))return;keys().forEach(k=>localStorage.removeItem(k));Object.entries(x.data).forEach(([k,v])=>{if(allowed(k)&&typeof v==="string")localStorage.setItem(k,v)});location.reload()}catch(err){document.getElementById("backupStatus").textContent="Restore failed: "+err.message}finally{e.target.value=""}};
- Promise.resolve(window.yatraLocalDBReady).then(ok=>{document.getElementById("localDbStatus").textContent=ok?"IndexedDB ready":"Browser storage fallback";if(navigator.storage?.estimate)navigator.storage.estimate().then(x=>document.getElementById("storageEstimate").textContent=((x.usage||0)/1048576).toFixed(2)+" MB used");if(navigator.storage?.persist)navigator.storage.persist().then(x=>document.getElementById("backupStatus").textContent=x?"Persistent storage granted by browser. Keep backups anyway.":"Browser may clear local data under storage pressure; keep backups.")});
-})();
-</script>
-<style>
-#ytAuthGate{position:fixed;inset:0;z-index:9999;background:#f3f6f2;display:flex;align-items:center;justify-content:center;padding:18px}
-#ytAuthGate .authcard{width:min(420px,100%);background:white;border:1px solid #e3eae4;border-radius:20px;padding:24px;box-shadow:0 12px 40px #17352f20}
-#ytAuthGate select,#ytAuthGate input{width:100%;padding:12px;border:1px solid #dce5de;border-radius:10px;margin:7px 0 14px}
-.yt-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.yt-tabs button{border:1px solid var(--line);border-radius:99px;background:#fff;padding:8px 12px}.yt-tabs button.active{background:var(--brand);color:#fff}
-.yt-expense{border-bottom:1px solid var(--line);padding:12px 0}.yt-expense small{display:block;color:var(--muted)}
-.yt-receipt{max-width:100%;font-size:12px}
-</style>
-<div id="ytAuthGate">
- <div class="authcard">
-  <div style="font-size:28px;text-align:center">🕉</div><h2 style="text-align:center;margin:5px 0">YatraTrack</h2>
-  <p class="muted" style="text-align:center">Select your family profile and enter PIN</p>
-  <label for="ytLoginName">Your profile</label>
-  <select id="ytLoginName"><option>Kishor</option><option>Varun</option><option>Pooja</option><option>Pallavi</option></select>
-  <label for="ytLoginPin">PIN</label><input id="ytLoginPin" type="password" inputmode="numeric" maxlength="8" placeholder="Enter PIN">
-  <button class="btn" id="ytLoginBtn" style="width:100%">Sign in</button>
-  <p id="ytLoginMessage" class="muted" role="status"></p>
- </div>
-</div>
-<script>
-(function(){
- const API='https://script.google.com/macros/s/AKfycbwxh6q8SXWzLuiOhaDD60J7-b0evbaxe75sAirzUBOaQKDTq8SDRD-oNU_ZSGrkeg/exec';
- const gate=document.getElementById('ytAuthGate'), loginBtn=document.getElementById('ytLoginBtn'), loginMsg=document.getElementById('ytLoginMessage');
- const post=async(payload)=>{
-   const res=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)});
-   if(!res.ok)throw new Error('Server response '+res.status);
-   return await res.json();
- };
- let session=null, allExpenses=[];
- const money=n=>'₹'+Number(n||0).toLocaleString('en-IN');
- const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- function section(){
-  const sec=document.getElementById('expenses');
-  sec.innerHTML='<div class="card"><div class="row"><h2>Expenses</h2><span class="tag" id="ytCurrentUser"></span></div><div class="yt-tabs"><button class="active" data-exp-tab="shared">Trip expenses</button><button data-exp-tab="personal">Personal expenses</button><button data-exp-tab="activity" id="ytActivityTab" style="display:none">Activity log</button></div><div class="card" style="box-shadow:none"><h3 id="ytFormTitle">Add trip expense</h3><form id="ytExpenseForm"><div class="field"><label>Category</label><select id="ytCat"><option>Fuel</option><option>Toll / FASTag</option><option>Hotel</option><option>Food</option><option>Parking</option><option>Darshan / Donation</option><option>Medical</option><option>Shopping</option><option>Other</option></select></div><div class="field"><label>Amount (₹)</label><input id="ytAmount" type="number" min="1" required></div><div class="field"><label>Date</label><input id="ytDate" type="date" required></div><div class="field"><label>Notes</label><input id="ytNote" placeholder="What was this expense for?"></div><div class="field"><label>Transaction ID / UPI reference (optional)</label><input id="ytTxn" placeholder="UPI reference / transaction ID"></div><div class="field"><label>Receipt or payment screenshot (optional, max 5 MB)</label><input id="ytReceipt" type="file" accept="image/*"></div><button class="btn" id="ytSaveExpense">Save expense</button></form><p class="muted" id="ytExpenseMsg"></p></div><div class="card" style="box-shadow:none"><div class="row"><h3 id="ytListTitle">Shared trip expenses</h3><b id="expenseTotal">₹0</b></div><div id="expenseBreakdown"></div><div id="expenseRows"></div></div></div><div class="card"><h3>Local backup</h3><p class="muted">Use the Backup tab for your browser-only itinerary backup. Shared expenses are stored in your Google Sheet.</p></div>';
-  document.getElementById('ytDate').value=new Date().toISOString().slice(0,10);
-  document.getElementById('ytActivityTab').style.display=session.user.role==='admin'?'':'none';
-  document.getElementById('ytCurrentUser').textContent=session.user.name+(session.user.role==='admin'?' · Admin':' · Contributor');
-  document.querySelectorAll('[data-exp-tab]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-exp-tab]').forEach(x=>x.classList.toggle('active',x===b));renderTab(b.dataset.expTab)}));
-  document.getElementById('ytExpenseForm').addEventListener('submit',saveExpense);
- }
- let currentTab='shared';
- function renderTab(tab){
-  currentTab=tab;
-  const form=document.getElementById('ytExpenseForm'), formTitle=document.getElementById('ytFormTitle');
-  form.style.display=tab==='activity'?'none':'';
-  formTitle.textContent=tab==='personal'?'Add personal expense':'Add trip expense';
-  document.getElementById('ytListTitle').textContent=tab==='personal'?'Your personal expenses':tab==='activity'?'Activity log':'Shared trip expenses';
-  const rows=tab==='activity'?(session.data.activity||[]).map(a=>({id:a.recordId,createdBy:a.actor,date:a.timestamp,cat:a.action,amount:'',note:a.details,transactionId:''})):allExpenses.filter(x=>x.type===tab);
-  document.getElementById('expenseTotal').textContent=tab==='activity'?'':money(rows.reduce((s,x)=>s+Number(x.amount||0),0));
-  document.getElementById('expenseBreakdown').innerHTML='';
-  document.getElementById('expenseRows').innerHTML=rows.slice().reverse().map(x=>'<div class="yt-expense"><b>'+esc(x.category||x.cat)+' · '+(x.amount!==''?money(x.amount):'')+'</b><small>'+esc(x.date)+' · '+esc(x.createdBy||'')+' · '+esc(x.note||'')+'</small>'+(x.transactionId?'<small>Transaction: '+esc(x.transactionId)+'</small>':'')+(x.receiptUrl?'<small><a href="'+esc(x.receiptUrl)+'" target="_blank" rel="noreferrer">View receipt</a></small>':'')+(x.action?'<small>'+esc(x.action)+' — '+esc(x.details)+'</small>':'')+((session.user.role==='admin'&&tab!=='activity')?'<button class="btn danger" data-yt-del="'+esc(x.id)+'">Delete</button>':'')+'</div>').join('')||'<p class="muted">No records yet.</p>';
-  document.querySelectorAll('[data-yt-del]').forEach(b=>b.addEventListener('click',async()=>{if(!confirm('Kishor, are you sure you want to delete this expense? The record will remain in the audit sheet.'))return;try{const r=await post({action:'delete',token:session.token,id:b.dataset.ytDel});if(!r.ok)throw Error(r.error);await refresh();}catch(e){alert(e.message)}}));
- }
- async function refresh(){const r=await post({action:'list',token:session.token});if(!r.ok)throw Error(r.error||'Could not load expenses');session.data=r;allExpenses=r.expenses||[];renderTab(currentTab)}
- async function saveExpense(e){
-  e.preventDefault();const btn=document.getElementById('ytSaveExpense'),msg=document.getElementById('ytExpenseMsg');btn.disabled=true;msg.textContent='Saving…';
-  try{
-   const file=document.getElementById('ytReceipt').files[0];let receipt=null;
-   if(file){if(file.size>5*1024*1024)throw Error('Please choose an image smaller than 5 MB.');receipt={name:file.name,mimeType:file.type,data:await new Promise((ok,no)=>{const rd=new FileReader();rd.onload=()=>ok(String(rd.result).split(',')[1]);rd.onerror=no;rd.readAsDataURL(file)})}}
-   const expense={type:currentTab==='personal'?'personal':'shared',category:document.getElementById('ytCat').value,amount:Number(document.getElementById('ytAmount').value),date:document.getElementById('ytDate').value,note:document.getElementById('ytNote').value,transactionId:document.getElementById('ytTxn').value,receipt};
-   const r=await post({action:'add',token:session.token,expense});if(!r.ok)throw Error(r.error||'Could not save');
-   e.target.reset();document.getElementById('ytDate').value=new Date().toISOString().slice(0,10);msg.textContent='Expense saved to the shared Google Sheet.';await refresh();
-  }catch(err){msg.textContent='Save failed: '+err.message}finally{btn.disabled=false}
- }
- loginBtn.addEventListener('click',async()=>{
-  loginBtn.disabled=true;loginMsg.textContent='Signing in…';
-  try{const r=await post({action:'login',name:document.getElementById('ytLoginName').value,pin:document.getElementById('ytLoginPin').value});if(!r.ok)throw Error(r.error||'Login failed');session={token:r.token,user:r.user,data:{}};localStorage.setItem('yt-shared-session',JSON.stringify({token:r.token,user:r.user}));section();await refresh();gate.style.display='none';document.getElementById('ytLoginPin').value='';}
-  catch(e){loginMsg.textContent='Could not sign in: '+e.message+' (Check deployment access and connection).'}
-  finally{loginBtn.disabled=false}
- });
- document.getElementById('ytLoginPin').addEventListener('keydown',e=>{if(e.key==='Enter')loginBtn.click()});
- const saved=localStorage.getItem('yt-shared-session');
- if(saved){
-  try{
-   const cached=JSON.parse(saved);
-   if(cached&&cached.token&&cached.user){
-    session={token:cached.token,user:cached.user,data:{}};
-    section();
-    refresh().then(()=>{gate.style.display='none';}).catch(()=>{localStorage.removeItem('yt-shared-session');session=null;gate.style.display='flex';});
-   }else{localStorage.removeItem('yt-shared-session');}
-  }catch(e){localStorage.removeItem('yt-shared-session');}
- }
-})();
-</script>
-</body></html>
+    /* Login Screen */
+    .login-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: linear-gradient(160deg, #fff7ed 0%, #f8fafc 60%);
+    }
+    .login-card {
+      width: 100%;
+      max-width: 390px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 26px 22px;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+    }
+    .brand { text-align: center; margin-bottom: 20px; }
+    .brand h1 { margin: 0; font-size: 24px; color: var(--primary); }
+    .brand p { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+    .profile-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .profile-btn {
+      padding: 12px 10px;
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      background: #fff;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .profile-btn.active {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      color: var(--primary-dark);
+    }
+
+    /* Form Controls */
+    label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin: 10px 0 5px; }
+    input, select, textarea {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 15px;
+      background: #fff;
+      color: var(--text);
+      outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--primary); }
+    .btn {
+      width: 100%;
+      padding: 12px 14px;
+      border: none;
+      border-radius: 11px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:active { background: var(--primary-dark); }
+    .btn-outline { background: #fff; color: var(--text); border: 1.5px solid var(--border); }
+    .btn-sm { width: auto; padding: 6px 11px; font-size: 12px; border-radius: 8px; }
+    .btn-danger { background: #fee2e2; color: var(--danger); }
+
+    .alert {
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+    .alert-error { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+    .alert-warn { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
+
+    /* Top Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      margin-bottom: 12px;
+    }
+    .user-pill { font-size: 13px; color: var(--muted); }
+    .user-pill strong { color: var(--primary-dark); font-size: 15px; }
+    .topbar-actions { display: flex; gap: 8px; }
+
+    /* Summary Cards */
+    .summary-card {
+      background: linear-gradient(135deg, #ea580c, #c2410c);
+      color: #fff;
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+    .summary-top { display: flex; justify-content: space-between; align-items: baseline; }
+    .summary-label { font-size: 12px; opacity: 0.9; }
+    .summary-total { font-size: 28px; font-weight: 800; margin: 2px 0 10px; }
+    .per-person-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .pp-chip {
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .tab-btn {
+      padding: 10px 6px;
+      border: 1.5px solid var(--border);
+      background: var(--card);
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary-dark);
+    }
+
+    /* Cards & Lists */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .filter-bar { display: flex; gap: 8px; margin-bottom: 10px; }
+    .expense-item {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 9px;
+    }
+    .exp-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .exp-cat { font-weight: 700; font-size: 15px; }
+    .exp-amt { font-weight: 800; font-size: 16px; color: var(--primary-dark); white-space: nowrap; }
+    .exp-meta { font-size: 12px; color: var(--muted); margin-top: 4px; display: flex; flex-wrap: wrap; gap: 8px; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: #f1f5f9;
+      color: #334155;
+    }
+    .badge-paid { background: var(--primary-soft); color: var(--primary-dark); }
+    .badge-personal { background: #ede9fe; color: #6d28d9; }
+    .exp-note { font-size: 13px; margin-top: 6px; color: var(--text); }
+    .exp-actions { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
+    .exp-actions a { font-size: 12px; color: var(--primary-dark); font-weight: 600; text-decoration: none; }
+
+    .activity-item {
+      border-bottom: 1px solid var(--border);
+      padding: 9px 0;
+      font-size: 12px;
+    }
+    .activity-item:last-child { border-bottom: none; }
+    .empty { text-align: center; color: var(--muted); padding: 28px 10px; font-size: 14px; }
+  </style>
+</head>
+<body>
+
+  <!-- LOGIN VIEW (Always shown first — NO auto-login without PIN) -->
+  <div id="loginView" class="login-wrap">
+    <div class="login-card">
+      <div class="brand">
+        <h1>YatraTrack</h1>
+        <p>Select your profile &amp; enter PIN to sign in</p>
+      </div>
+
+      <div id="configWarning" class="alert alert-warn hidden">
+        API URL not configured yet. Open <code>index.html</code> and paste your Google Apps Script Web App URL in <code>API_URL</code>.
+      </div>
+      <div id="loginError" class="alert alert-error hidden"></div>
+
+      <label>Select Profile</label>
+      <div class="profile-grid" id="profileGrid">
+        <button type="button" class="profile-btn" data-name="Kishor">Kishor</button>
+        <button type="button" class="profile-btn" data-name="Varun">Varun</button>
+        <button type="button" class="profile-btn" data-name="Pooja">Pooja</button>
+        <button type="button" class="profile-btn" data-name="Pallavi">Pallavi</button>
+      </div>
+
+      <form id="loginForm" autocomplete="off">
+        <label for="pinInput">Login PIN</label>
+        <input
+          id="pinInput"
+          type="password"
+          inputmode="numeric"
+          pattern="[0-9]*"
+          maxlength="8"
+          placeholder="Enter your PIN"
+          autocomplete="one-time-code"
+          required
+        />
+        <button id="loginBtn" type="submit" class="btn btn-primary" style="margin-top: 14px;">
+          Sign In with PIN
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MAIN APP VIEW -->
+  <div id="appView" class="container hidden">
+    <div class="topbar">
+      <div class="user-pill">
+        Signed in as <strong id="currentUserLabel"></strong>
+        <span id="currentRoleBadge" class="badge" style="margin-left: 4px;"></span>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" id="refreshBtn" class="btn btn-outline btn-sm">Refresh</button>
+        <button type="button" id="logoutBtn" class="btn btn-danger btn-sm">Logout</button>
+      </div>
+    </div>
+
+    <div class="summary-card">
+      <div class="summary-top">
+        <span class="summary-label">Total Shared Trip Expenses</span>
+        <span class="summary-label" id="perHeadLabel"></span>
+      </div>
+      <div class="summary-total" id="grandTotal">₹0</div>
+      <div class="per-person-grid" id="perPersonGrid"></div>
+    </div>
+
+    <div class="tabs">
+      <button type="button" class="tab-btn active" data-tab="expenses">Expenses</button>
+      <button type="button" class="tab-btn" data-tab="add" id="addTabBtn">+ Add</button>
+      <button type="button" class="tab-btn" data-tab="activity">Activity</button>
+    </div>
+
+    <div id="appError" class="alert alert-error hidden"></div>
+
+    <!-- EXPENSES TAB -->
+    <div id="tab-expenses">
+      <div class="filter-bar">
+        <select id="filterPerson">
+          <option value="ALL">Paid by: Everyone</option>
+          <option value="Kishor">Paid by: Kishor</option>
+          <option value="Varun">Paid by: Varun</option>
+          <option value="Pooja">Paid by: Pooja</option>
+          <option value="Pallavi">Paid by: Pallavi</option>
+        </select>
+        <select id="filterType">
+          <option value="ALL">All Types</option>
+          <option value="shared">Shared Only</option>
+          <option value="personal">Personal Only</option>
+        </select>
+      </div>
+      <div id="expensesList"></div>
+    </div>
+
+    <!-- ADD / EDIT TAB -->
+    <div id="tab-add" class="card hidden">
+      <h3 id="formTitle" style="margin: 0 0 8px;">Add Expense</h3>
+      <form id="expenseForm">
+        <input type="hidden" id="editId" value="" />
+
+        <div class="row-2">
+          <div>
+            <label for="expPaidBy">Paid By</label>
+            <select id="expPaidBy" required>
+              <option value="Kishor">Kishor</option>
+              <option value="Varun">Varun</option>
+              <option value="Pooja">Pooja</option>
+              <option value="Pallavi">Pallavi</option>
+            </select>
+          </div>
+          <div>
+            <label for="expType">Expense Type</label>
+            <select id="expType" required>
+              <option value="shared">Shared</option>
+              <option value="personal">Personal</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row-2">
+          <div>
+            <label for="expCategory">Category</label>
+            <select id="expCategory" required>
+              <option value="Fuel">Fuel</option>
+              <option value="Toll / FASTag">Toll / FASTag</option>
+              <option value="Hotel">Hotel</option>
+              <option value="Food">Food</option>
+              <option value="Darshan / Pooja">Darshan / Pooja</option>
+              <option value="Shopping">Shopping</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div>
+            <label for="expAmount">Amount (₹)</label>
+            <input id="expAmount" type="number" step="0.01" min="1" placeholder="0" required />
+          </div>
+        </div>
+
+        <div class="row-2">
+          <div>
+            <label for="expDate">Date</label>
+            <input id="expDate" type="date" required />
+          </div>
+          <div>
+            <label for="expTxn">UPI / Ref ID (Optional)</label>
+            <input id="expTxn" type="text" placeholder="Optional" />
+          </div>
+        </div>
+
+        <label for="expNote">Note / Description</label>
+        <input id="expNote" type="text" placeholder="e.g. Petrol, Tea, Hotel Nandi Palace" />
+
+        <div id="receiptFieldWrap">
+          <label for="expReceipt">Receipt Photo (Optional, max 5 MB)</label>
+          <input id="expReceipt" type="file" accept="image/*,.pdf" />
+        </div>
+
+        <div class="row-2" style="margin-top: 14px;">
+          <button type="button" id="cancelEditBtn" class="btn btn-outline hidden">Cancel Edit</button>
+          <button type="submit" id="saveExpBtn" class="btn btn-primary">Save Expense</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- ACTIVITY TAB -->
+    <div id="tab-activity" class="card hidden">
+      <div id="activityList"></div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. PASTE YOUR EXISTING GOOGLE APPS SCRIPT WEB APP URL BELOW
+    //    (Example: 'https://script.google.com/macros/s/AKfycb.../exec')
+    // =========================================================================
+    const API_URL = 'https://script.google.com/macros/s/AKfycbwxh6q8SXWzLuiOhaDD60J7-b0evbaxe75sAirzUBOaQKDTq8SDRD-oNU_ZSGrkeg/exec';
+
+    const PROFILES = ['Kishor', 'Varun', 'Pooja', 'Pallavi'];
+
+    // Strictly in-memory session state: NEVER auto-login from localStorage.
+    // Every fresh visit or reload requires explicit Profile + PIN sign-in.
+    let sessionToken = null;
+    let currentUser = null;
+    let selectedProfile = '';
+    let allExpenses = [];
+    let allActivity = [];
+
+    // Clear any stale cached tokens/sessions or old service workers from previous versions
+    (function clearLegacyState() {
+      try {
+        localStorage.clear();
+        sessionStorage.clear();
+      } catch (_) {}
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations().then(regs => {
+          regs.forEach(r => r.unregister());
+        }).catch(() => {});
+      }
+      if (!API_URL || API_URL.includes('PASTE_YOUR_APPS_SCRIPT')) {
+        document.getElementById('configWarning').classList.remove('hidden');
+      }
+    })();
+
+    // Helpers
+    function showEl(id, show) {
+      document.getElementById(id).classList.toggle('hidden', !show);
+    }
+    function setError(elId, msg) {
+      const el = document.getElementById(elId);
+      if (!msg) { el.textContent = ''; el.classList.add('hidden'); }
+      else { el.textContent = msg; el.classList.remove('hidden'); }
+    }
+    function todayISO() {
+      const d = new Date();
+      const off = d.getTimezoneOffset();
+      return new Date(d.getTime() - off * 60000).toISOString().slice(0, 10);
+    }
+    function formatINR(n) {
+      return '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+    }
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+
+    async function apiPost(payload) {
+      if (!API_URL || API_URL.includes('PASTE_YOUR_APPS_SCRIPT')) {
+        throw new Error('Please paste your Apps Script Web App URL into API_URL in index.html');
+      }
+      // text/plain avoids CORS preflight issues on Google Apps Script Web Apps
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'Request failed');
+      return data;
+    }
+
+    // Profile Selection on Login Screen
+    document.querySelectorAll('.profile-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        selectedProfile = btn.dataset.name;
+        document.querySelectorAll('.profile-btn').forEach(b => b.classList.toggle('active', b === btn));
+        setError('loginError', '');
+        document.getElementById('pinInput').focus();
+      });
+    });
+
+    // Explicit PIN Login Handler
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      setError('loginError', '');
+      if (!selectedProfile) {
+        setError('loginError', 'Please select your profile first.');
+        return;
+      }
+      const pin = document.getElementById('pinInput').value.trim();
+      if (!pin) {
+        setError('loginError', 'Please enter your PIN.');
+        return;
+      }
+      const btn = document.getElementById('loginBtn');
+      btn.disabled = true;
+      btn.textContent = 'Verifying PIN...';
+      try {
+        const res = await apiPost({ action: 'login', name: selectedProfile, pin });
+        sessionToken = res.token;
+        currentUser = res.user;
+        document.getElementById('pinInput').value = '';
+        enterApp();
+      } catch (err) {
+        setError('loginError', err.message || 'Login failed');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Sign In with PIN';
+      }
+    });
+
+    function enterApp() {
+      showEl('loginView', false);
+      showEl('appView', true);
+      document.getElementById('currentUserLabel').textContent = currentUser.name;
+      document.getElementById('currentRoleBadge').textContent = currentUser.role;
+      resetExpenseForm();
+      switchTab('expenses');
+      loadData();
+    }
+
+    function logout() {
+      sessionToken = null;
+      currentUser = null;
+      selectedProfile = '';
+      allExpenses = [];
+      allActivity = [];
+      try { localStorage.clear(); sessionStorage.clear(); } catch (_) {}
+      document.querySelectorAll('.profile-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('pinInput').value = '';
+      setError('loginError', '');
+      setError('appError', '');
+      showEl('appView', false);
+      showEl('loginView', true);
+    }
+
+    document.getElementById('logoutBtn').addEventListener('click', logout);
+    document.getElementById('refreshBtn').addEventListener('click', loadData);
+
+    // Tabs
+    function switchTab(name) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+      ['expenses', 'add', 'activity'].forEach(t => showEl('tab-' + t, t === name));
+    }
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (btn.dataset.tab === 'add' && !document.getElementById('editId').value) {
+          resetExpenseForm();
+        }
+        switchTab(btn.dataset.tab);
+      });
+    });
+
+    // Load Expenses & Activity
+    async function loadData() {
+      if (!sessionToken) return;
+      setError('appError', '');
+      const btn = document.getElementById('refreshBtn');
+      btn.disabled = true;
+      btn.textContent = 'Loading...';
+      try {
+        const res = await apiPost({ action: 'list', token: sessionToken });
+        allExpenses = res.expenses || [];
+        allActivity = res.activity || [];
+        renderSummary();
+        renderExpenses();
+        renderActivity();
+      } catch (err) {
+        if (String(err.message).toLowerCase().includes('session expired')) {
+          logout();
+          setError('loginError', 'Session expired. Please sign in again with your PIN.');
+          return;
+        }
+        setError('appError', err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Refresh';
+      }
+    }
+
+    function renderSummary() {
+      const shared = allExpenses.filter(e => e.type === 'shared');
+      const total = shared.reduce((sum, e) => sum + Number(e.amount || 0), 0);
+      const totalsByPerson = {};
+      PROFILES.forEach(p => totalsByPerson[p] = 0);
+      shared.forEach(e => {
+        const who = e.paidBy || e.createdBy || 'Other';
+        totalsByPerson[who] = (totalsByPerson[who] || 0) + Number(e.amount || 0);
+      });
+
+      document.getElementById('grandTotal').textContent = formatINR(total);
+      document.getElementById('perHeadLabel').textContent = 'Per person (÷4): ' + formatINR(total / 4);
+      document.getElementById('perPersonGrid').innerHTML = PROFILES.map(p =>
+        `<div class="pp-chip"><span>${esc(p)}</span><strong>${formatINR(totalsByPerson[p])}</strong></div>`
+      ).join('');
+    }
+
+    function renderExpenses() {
+      const person = document.getElementById('filterPerson').value;
+      const type = document.getElementById('filterType').value;
+
+      const filtered = allExpenses.filter(e => {
+        const who = e.paidBy || e.createdBy;
+        if (person !== 'ALL' && who !== person) return false;
+        if (type !== 'ALL' && e.type !== type) return false;
+        return true;
+      }).slice().reverse();
+
+      const listEl = document.getElementById('expensesList');
+      if (!filtered.length) {
+        listEl.innerHTML = '<div class="empty">No expenses found for this filter.</div>';
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(e => {
+        const paidBy = e.paidBy || e.createdBy;
+        const canEdit = currentUser.role === 'admin' || e.createdBy === currentUser.name || paidBy === currentUser.name;
+        const canDelete = currentUser.role === 'admin';
+        const dateStr = String(e.date || '').slice(0, 10);
+        return `
+          <div class="expense-item">
+            <div class="exp-head">
+              <div>
+                <div class="exp-cat">${esc(e.category)}</div>
+                <div class="exp-meta">
+                  <span class="badge badge-paid">Paid by ${esc(paidBy)}</span>
+                  ${e.type === 'personal' ? '<span class="badge badge-personal">Personal</span>' : '<span class="badge">Shared</span>'}
+                  <span>${esc(dateStr)}</span>
+                </div>
+              </div>
+              <div class="exp-amt">${formatINR(e.amount)}</div>
+            </div>
+            ${e.note ? `<div class="exp-note">${esc(e.note)}</div>` : ''}
+            ${e.transactionId ? `<div class="exp-meta">Ref: ${esc(e.transactionId)}</div>` : ''}
+            <div class="exp-actions">
+              ${e.receiptUrl ? `<a href="${esc(e.receiptUrl)}" target="_blank" rel="noopener">View Receipt</a>` : ''}
+              ${canEdit ? `<button type="button" class="btn btn-outline btn-sm" onclick="startEdit('${esc(e.id)}')">Edit</button>` : ''}
+              ${canDelete ? `<button type="button" class="btn btn-danger btn-sm" onclick="deleteExpense('${esc(e.id)}')">Delete</button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    document.getElementById('filterPerson').addEventListener('change', renderExpenses);
+    document.getElementById('filterType').addEventListener('change', renderExpenses);
+
+    function renderActivity() {
+      const el = document.getElementById('activityList');
+      if (!allActivity.length) {
+        el.innerHTML = '<div class="empty">No recent activity.</div>';
+        return;
+      }
+      el.innerHTML = allActivity.map(a => {
+        const ts = a.timestamp ? new Date(a.timestamp).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' }) : '';
+        return `
+          <div class="activity-item">
+            <strong>${esc(a.actor)}</strong> — <span class="badge">${esc(a.action)}</span>
+            <span style="color:var(--muted); float:right;">${esc(ts)}</span>
+            <div style="color:var(--muted); margin-top:3px; word-break:break-word;">${esc(a.details)}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Add / Edit Expense Form
+    function resetExpenseForm() {
+      document.getElementById('editId').value = '';
+      document.getElementById('formTitle').textContent = 'Add Expense';
+      document.getElementById('saveExpBtn').textContent = 'Save Expense';
+      document.getElementById('expPaidBy').value = currentUser ? currentUser.name : 'Kishor';
+      document.getElementById('expType').value = 'shared';
+      document.getElementById('expCategory').value = 'Food';
+      document.getElementById('expAmount').value = '';
+      document.getElementById('expDate').value = todayISO();
+      document.getElementById('expTxn').value = '';
+      document.getElementById('expNote').value = '';
+      document.getElementById('expReceipt').value = '';
+      showEl('receiptFieldWrap', true);
+      showEl('cancelEditBtn', false);
+    }
+
+    window.startEdit = function(id) {
+      const e = allExpenses.find(x => x.id === id);
+      if (!e) return;
+      document.getElementById('editId').value = e.id;
+      document.getElementById('formTitle').textContent = 'Edit Expense';
+      document.getElementById('saveExpBtn').textContent = 'Update Expense';
+      document.getElementById('expPaidBy').value = e.paidBy || e.createdBy || currentUser.name;
+      document.getElementById('expType').value = e.type || 'shared';
+      document.getElementById('expCategory').value = e.category || 'Other';
+      document.getElementById('expAmount').value = e.amount;
+      document.getElementById('expDate').value = String(e.date || todayISO()).slice(0, 10);
+      document.getElementById('expTxn').value = e.transactionId || '';
+      document.getElementById('expNote').value = e.note || '';
+      showEl('receiptFieldWrap', false);
+      showEl('cancelEditBtn', true);
+      switchTab('add');
+    };
+
+    document.getElementById('cancelEditBtn').addEventListener('click', () => {
+      resetExpenseForm();
+      switchTab('expenses');
+    });
+
+    function readFileAsBase64(file) {
+      return new Promise((resolve, reject) => {
+        if (file.size > 5 * 1024 * 1024) {
+          reject(new Error('Receipt file must be 5 MB or smaller.'));
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          const base64 = String(reader.result).split(',')[1] || '';
+          resolve({ name: file.name, mimeType: file.type || 'image/jpeg', data: base64 });
+        };
+        reader.onerror = () => reject(new Error('Failed to read receipt file.'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    document.getElementById('expenseForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      setError('appError', '');
+      const btn = document.getElementById('saveExpBtn');
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+
+      try {
+        const editId = document.getElementById('editId').value;
+        const expense = {
+          paidBy: document.getElementById('expPaidBy').value,
+          type: document.getElementById('expType').value,
+          category: document.getElementById('expCategory').value,
+          amount: Number(document.getElementById('expAmount').value),
+          date: document.getElementById('expDate').value,
+          transactionId: document.getElementById('expTxn').value.trim(),
+          note: document.getElementById('expNote').value.trim()
+        };
+
+        if (!editId) {
+          const fileInput = document.getElementById('expReceipt');
+          if (fileInput.files && fileInput.files[0]) {
+            expense.receipt = await readFileAsBase64(fileInput.files[0]);
+          }
+          await apiPost({ action: 'add', token: sessionToken, expense });
+        } else {
+          await apiPost({ action: 'update', token: sessionToken, id: editId, expense });
+        }
+
+        resetExpenseForm();
+        switchTab('expenses');
+        await loadData();
+      } catch (err) {
+        setError('appError', err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = document.getElementById('editId').value ? 'Update Expense' : 'Save Expense';
+      }
+    });
+
+    window.deleteExpense = async function(id) {
+      if (!confirm('Delete this expense entry?')) return;
+      setError('appError', '');
+      try {
+        await apiPost({ action: 'delete', token: sessionToken, id });
+        await loadData();
+      } catch (err) {
+        setError('appError', err.message);
+      }
+    };
+  </script>
+</body>
+</html>
